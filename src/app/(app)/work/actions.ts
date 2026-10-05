@@ -1,0 +1,436 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { isAdmin, requireAdmin, requireUser } from "@/lib/auth";
+import { TASK_STATUSES, VISIBILITIES, oneOf } from "@/lib/constants";
+import {
+  canMemberPlanPeriod,
+  isPastPlanPeriod,
+  isValidDateStr,
+  monthKeyOf,
+  todayStr,
+  weekKeyOf,
+} from "@/lib/dates";
+import { prisma } from "@/lib/db";
+import { canSeeTask, workPageHref } from "@/lib/work";
+import { resolveTaskProgress } from "@/lib/task-progress";
+
+function num(v: FormDataEntryValue | null): number {
+  const n = parseFloat(String(v ?? ""));
+  return isFinite(n) ? n : 0;
+}
+
+function progressFromForm(status: string, v: FormDataEntryValue | null) {
+  return resolveTaskProgress(status, num(v));
+}
+
+function timeValue(raw: FormDataEntryValue | null) {
+  const value = String(raw ?? "").trim();
+  return /^\d{2}:\d{2}$/.test(value) ? value : null;
+}
+
+async function parseTaskForm(formData: FormData) {
+  const periodType = formData.get("periodType") === "WEEK" ? "WEEK" : "MONTH";
+  const periodDate = String(formData.get("periodDate") || "");
+  const title = String(formData.get("title") || "").trim();
+  const description = String(formData.get("description") || "").trim() || null;
+  const visibilityRaw = String(formData.get("visibility") || "");
+  if (visibilityRaw === "SECURITY") {
+    return { error: "That To Do type is no longer supported. Use Common or Fund." } as const;
+  }
+  const visibility = oneOf(VISIBILITIES, formData.get("visibility"), "COMMON");
+  const amountRaw = String(formData.get("amount") ?? "").trim();
+  let amount: number | null = null;
+  if (visibility === "FUND") {
+    const parsedAmount = num(formData.get("amount"));
+    if (!amountRaw || parsedAmount <= 0) {
+      return { error: "Enter a fund amount greater than 0." } as const;
+    }
+    amount = parsedAmount;
+  }
+  const status = oneOf(TASK_STATUSES, formData.get("status"), "TODO");
+  const assigneeRaw = Number(formData.get("assigneeId") || 0);
+
+  if (!isValidDateStr(periodDate)) return { error: "Choose a date inside the month or week." } as const;
+  if (!title) return { error: "Title is required." } as const;
+
+  let assigneeId: number | null = null;
+  if (assigneeRaw) {
+    const u = await prisma.user.findUnique({ where: { id: assigneeRaw } });
+    if (!u) return { error: "Assigned member not found." } as const;
+    assigneeId = u.id;
+  }
+
+  const progressResult = progressFromForm(status, formData.get("progress"));
+  if ("error" in progressResult) return { error: progressResult.error } as const;
+
+  return {
+    data: {
+      periodType,
+      periodKey: periodType === "MONTH" ? monthKeyOf(periodDate) : weekKeyOf(periodDate),
+      title,
+      description,
+      visibility,
+      amount,
+      status,
+      progress: progressResult.progress,
+      assigneeId,
+    },
+  } as const;
+}
+
+const CLOSED_PLAN = "This plan is closed. Only an admin can change it.";
+
+function workUrl(periodType: string, periodKey: string) {
+  const date = periodType === "MONTH" ? `${periodKey}-01` : periodKey;
+  return workPageHref({ date });
+}
+
+export async function createTask(formData: FormData) {
+  const me = await requireUser();
+  const parsed = await parseTaskForm(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  if (parsed.data.periodType === "MONTH" && !isAdmin(me)) {
+    return { error: "Only admins can create month plans." };
+  }
+  if (!isAdmin(me) && !canMemberPlanPeriod(parsed.data.periodType, parsed.data.periodKey)) {
+    return { error: "You cannot add a To Do for a past week." };
+  }
+
+  const task = await prisma.task.create({
+    data:
+      parsed.data.periodType === "WEEK" && !isAdmin(me)
+        ? {
+            ...parsed.data,
+            visibility: "COMMON",
+            amount: null,
+            assigneeId: me.id,
+            createdById: me.id,
+          }
+        : { ...parsed.data, createdById: me.id },
+  });
+
+  revalidatePath("/work");
+  if (formData.get("modal") === "1") {
+    return { ok: "To Do created." };
+  }
+  redirect(workUrl(task.periodType, task.periodKey));
+}
+
+export async function updateTask(taskId: number, formData: FormData) {
+  const me = await requireUser();
+  const old = await prisma.task.findUnique({ where: { id: taskId } });
+  if (!old) return { error: "To Do not found." };
+
+  const parsed = await parseTaskForm(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  const ownsPlan = old.assigneeId === me.id || old.createdById === me.id;
+  if (!isAdmin(me)) {
+    if (old.periodType !== "WEEK" && old.periodType !== "MONTH") {
+      return { error: "You can only change your own plans." };
+    }
+    if (!ownsPlan) return { error: "You can only change your own plans." };
+    if (isPastPlanPeriod(old.periodType, old.periodKey)) return { error: CLOSED_PLAN };
+    await prisma.task.update({
+      where: { id: taskId },
+      data: { status: parsed.data.status, progress: parsed.data.progress },
+    });
+    revalidatePath("/work");
+    revalidatePath(`/work/tasks/${taskId}`);
+    return { ok: "Progress saved." };
+  }
+
+  await prisma.task.update({
+    where: { id: taskId },
+    data: { ...parsed.data, createdById: old.createdById ?? me.id },
+  });
+
+  revalidatePath("/work");
+  revalidatePath(`/work/tasks/${taskId}`);
+  return { ok: "To Do saved." };
+}
+
+export async function deleteTask(taskId: number) {
+  const me = await requireUser();
+  const task = await prisma.task.findUnique({ where: { id: taskId } });
+  if (!task) return;
+  if (task.periodType !== "WEEK" && task.periodType !== "MONTH") return;
+
+  if (!isAdmin(me)) {
+    const ownsPlan = task.assigneeId === me.id || task.createdById === me.id;
+    if (!ownsPlan) return;
+    const scope = task.periodType === "MONTH" ? "MONTH" : "WEEK";
+    if (!canMemberPlanPeriod(scope, task.periodKey)) return;
+  }
+
+  await prisma.task.delete({ where: { id: taskId } });
+  revalidatePath("/work");
+  redirect(workUrl(task.periodType, task.periodKey));
+}
+
+export async function updateMyTaskStatus(taskId: number, formData: FormData) {
+  const me = await requireUser();
+  const task = await prisma.task.findUnique({ where: { id: taskId } });
+  if (
+    !task ||
+    task.periodType !== "WEEK" ||
+    (task.assigneeId !== me.id && task.createdById !== me.id)
+  ) {
+    return { error: "You can only update your own week plan." };
+  }
+
+  const status = oneOf(TASK_STATUSES, formData.get("status"), "TODO");
+
+  if (isPastPlanPeriod("WEEK", task.periodKey)) return { error: CLOSED_PLAN };
+
+  const progressResult = progressFromForm(status, formData.get("progress"));
+  if ("error" in progressResult) return { error: progressResult.error };
+
+  await prisma.task.update({
+    where: { id: taskId },
+    data: { status, progress: progressResult.progress },
+  });
+  revalidatePath("/work");
+  revalidatePath(`/work/tasks/${taskId}`);
+  return { ok: "Status updated." };
+}
+
+function canManageDailyTask(me: Awaited<ReturnType<typeof requireUser>>, ownerUserId: number) {
+  return ownerUserId === me.id || isAdmin(me);
+}
+
+async function resolveDailyOwnerId(formData: FormData) {
+  const me = await requireUser();
+  const memberId = Number(formData.get("memberId") || 0) || me.id;
+  if (memberId !== me.id && !isAdmin(me)) {
+    return { error: "You can only manage daily To Dos for yourself." } as const;
+  }
+  const member = await prisma.user.findUnique({ where: { id: memberId } });
+  if (!member?.active) return { error: "Member not found." } as const;
+  return { userId: memberId } as const;
+}
+
+async function parseDailyForm(formData: FormData, userId: number) {
+  const date = String(formData.get("date") || "");
+  const title = String(formData.get("title") || "").trim();
+  const status = oneOf(TASK_STATUSES, formData.get("status"), "TODO");
+  const timeFrom = timeValue(formData.get("timeFrom"));
+  const timeTo = timeValue(formData.get("timeTo"));
+
+  if (!isValidDateStr(date)) return { error: "Choose a valid date." } as const;
+  if (!title) return { error: "Title is required." } as const;
+  if ((timeFrom && !timeTo) || (!timeFrom && timeTo)) {
+    return { error: "Enter both start and end times." } as const;
+  }
+  if (timeFrom && timeTo && timeFrom >= timeTo) {
+    return { error: "End time must be after start time." } as const;
+  }
+
+  let taskId: number | null = null;
+
+  const progressResult = progressFromForm(status, formData.get("progress"));
+  if ("error" in progressResult) return { error: progressResult.error } as const;
+
+  return {
+    data: {
+      userId,
+      date,
+      title,
+      description: String(formData.get("description") || "").trim() || null,
+      status,
+      progress: progressResult.progress,
+      spentHours: Math.max(0, num(formData.get("spentHours"))),
+      timeFrom,
+      timeTo,
+      taskId,
+    },
+  } as const;
+}
+
+export async function createDaily(formData: FormData) {
+  const owner = await resolveDailyOwnerId(formData);
+  if ("error" in owner) return { error: owner.error };
+  const parsed = await parseDailyForm(formData, owner.userId);
+  if ("error" in parsed) return { error: parsed.error };
+  const me = await requireUser();
+  if (!isAdmin(me) && isPastPlanPeriod("DAY", parsed.data.date)) {
+    return { error: "You cannot add a daily To Do for a past day." };
+  }
+  await prisma.dailyTask.create({ data: parsed.data });
+  revalidatePath("/work");
+  const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
+  if (formData.get("modal") === "1") {
+    return { ok: "Daily To Do created." };
+  }
+  redirect(workPageHref({ date: parsed.data.date, memberId: memberParam }));
+}
+
+export async function updateDaily(dailyId: number, formData: FormData) {
+  const me = await requireUser();
+  const daily = await prisma.dailyTask.findUnique({ where: { id: dailyId } });
+  if (!daily || !canManageDailyTask(me, daily.userId)) {
+    return { error: "You can only edit daily To Dos you manage." };
+  }
+  if (!isAdmin(me)) {
+    if (isPastPlanPeriod("DAY", daily.date)) return { error: CLOSED_PLAN };
+    if (daily.date > todayStr()) {
+      const parsed = await parseDailyForm(formData, daily.userId);
+      if ("error" in parsed) return { error: parsed.error };
+      await prisma.dailyTask.update({ where: { id: dailyId }, data: parsed.data });
+    } else {
+      const status = oneOf(TASK_STATUSES, formData.get("status"), daily.status);
+      const progressResult = progressFromForm(status, formData.get("progress"));
+      if ("error" in progressResult) return { error: progressResult.error };
+      const timeFrom = timeValue(formData.get("timeFrom"));
+      const timeTo = timeValue(formData.get("timeTo"));
+      if ((timeFrom && !timeTo) || (!timeFrom && timeTo)) {
+        return { error: "Enter both start and end times." };
+      }
+      if (timeFrom && timeTo && timeFrom >= timeTo) {
+        return { error: "End time must be after start time." };
+      }
+      await prisma.dailyTask.update({
+        where: { id: dailyId },
+        data: {
+          status,
+          progress: progressResult.progress,
+          spentHours: Math.max(0, num(formData.get("spentHours"))),
+          timeFrom,
+          timeTo,
+        },
+      });
+    }
+    revalidatePath("/work");
+    revalidatePath(`/work/daily/${dailyId}`);
+    if (formData.get("modal") === "1") return { ok: "Daily plan saved." };
+    redirect(workPageHref({ date: daily.date }));
+  }
+
+  const parsed = await parseDailyForm(formData, daily.userId);
+  if ("error" in parsed) return { error: parsed.error };
+  await prisma.dailyTask.update({ where: { id: dailyId }, data: parsed.data });
+  revalidatePath("/work");
+  revalidatePath(`/work/daily/${dailyId}`);
+  const memberParam = isAdmin(me) && daily.userId !== me.id ? daily.userId : undefined;
+  if (formData.get("modal") === "1") {
+    return { ok: "Daily plan saved." };
+  }
+  redirect(workPageHref({ date: parsed.data.date, memberId: memberParam }));
+}
+
+export async function deleteDaily(dailyId: number) {
+  const me = await requireUser();
+  const daily = await prisma.dailyTask.findUnique({ where: { id: dailyId } });
+  if (!daily || !canManageDailyTask(me, daily.userId)) return;
+  if (!isAdmin(me) && !canMemberPlanPeriod("DAY", daily.date)) return;
+  await prisma.dailyTask.delete({ where: { id: dailyId } });
+  const remaining = await prisma.dailyTask.count({
+    where: { userId: daily.userId, date: daily.date },
+  });
+  if (remaining === 0) {
+    await prisma.dailyWorkLog.deleteMany({
+      where: { userId: daily.userId, date: daily.date },
+    });
+  } else {
+    const tasks = await prisma.dailyTask.findMany({
+      where: { userId: daily.userId, date: daily.date },
+      select: { spentHours: true },
+    });
+    const totalHours = tasks.reduce((s, t) => s + t.spentHours, 0);
+    await prisma.dailyWorkLog.updateMany({
+      where: { userId: daily.userId, date: daily.date },
+      data: { totalHours },
+    });
+  }
+  revalidatePath("/work");
+  const memberParam = isAdmin(me) && daily.userId !== me.id ? daily.userId : undefined;
+  redirect(workPageHref({ date: daily.date, memberId: memberParam }));
+}
+
+export async function saveWorkLog(formData: FormData) {
+  const me = await requireUser();
+  const date = String(formData.get("date") || "");
+  if (!isValidDateStr(date)) return { error: "Invalid date." };
+  if (date !== todayStr()) return { error: CLOSED_PLAN };
+  const totalHours = Math.max(0, Math.min(24, num(formData.get("totalHours"))));
+  const progress = Math.max(0, Math.min(100, Math.round(num(formData.get("progress")))));
+  await prisma.dailyWorkLog.upsert({
+    where: { userId_date: { userId: me.id, date } },
+    create: { userId: me.id, date, totalHours, progress },
+    update: { totalHours, progress },
+  });
+  revalidatePath("/work");
+  return { ok: "Total working time saved." };
+}
+
+export async function setDailyDayProgress(formData: FormData) {
+  const me = await requireUser();
+  const date = String(formData.get("date") || "");
+  const memberId = Number(formData.get("memberId") || 0) || me.id;
+  const progress = Math.round(num(formData.get("progress")));
+
+  if (!isValidDateStr(date)) return { error: "Invalid date." };
+  if (progress < 0 || progress > 100) return { error: "Enter a percent from 0 to 100." };
+  if (memberId !== me.id && !isAdmin(me)) {
+    return { error: "You can only update progress for your own daily plans." };
+  }
+  if (!isAdmin(me) && date !== todayStr()) return { error: CLOSED_PLAN };
+
+  const member = await prisma.user.findUnique({ where: { id: memberId } });
+  if (!member?.active) return { error: "Member not found." };
+
+  const existing = await prisma.dailyWorkLog.findUnique({
+    where: { userId_date: { userId: memberId, date } },
+  });
+
+  const tasks = await prisma.dailyTask.findMany({
+    where: { userId: memberId, date },
+    select: { spentHours: true },
+  });
+  const totalHours = existing?.totalHours ?? tasks.reduce((s, t) => s + t.spentHours, 0);
+
+  await prisma.dailyWorkLog.upsert({
+    where: { userId_date: { userId: memberId, date } },
+    create: { userId: memberId, date, progress, totalHours },
+    update: { progress },
+  });
+
+  revalidatePath("/work");
+  return { ok: true };
+}
+
+const ROLLUP_SCOPES = new Set(["WEEK", "MONTH"]);
+
+export async function setWorkPlanRollup(formData: FormData) {
+  const me = await requireUser();
+  const scope = String(formData.get("scope") || "");
+  const periodKey = String(formData.get("periodKey") || "").trim();
+  const memberId = Number(formData.get("memberId") || 0) || me.id;
+  const progress = Math.round(num(formData.get("progress")));
+
+  if (!ROLLUP_SCOPES.has(scope)) return { error: "Invalid progress target." };
+  if (!periodKey) return { error: "Missing period." };
+  if (progress < 0 || progress > 100) return { error: "Enter a percent from 0 to 100." };
+
+  if (memberId !== me.id && !isAdmin(me)) {
+    return { error: "You can only update progress for your own plans." };
+  }
+  if (!isAdmin(me) && !canMemberPlanPeriod(scope === "MONTH" ? "MONTH" : "WEEK", periodKey)) {
+    return { error: CLOSED_PLAN };
+  }
+
+  const member = await prisma.user.findUnique({ where: { id: memberId } });
+  if (!member?.active) return { error: "Member not found." };
+
+  await prisma.workPlanRollup.upsert({
+    where: { userId_scope_periodKey: { userId: memberId, scope, periodKey } },
+    create: { userId: memberId, scope, periodKey, progress },
+    update: { progress },
+  });
+
+  revalidatePath("/work");
+  return { ok: true };
+}

@@ -1,0 +1,294 @@
+import Link from "next/link";
+import { ActionForm } from "@/components/forms";
+import {
+  createMemberComment,
+  createMemberRequest,
+  replyToMemberRequest,
+} from "@/app/(app)/dashboard-actions";
+import { Avatar, Badge, Card, EmptyState, cn } from "@/components/ui";
+import { fileUrl } from "@/lib/constants";
+
+export type DashboardVideo = {
+  id: number;
+  title: string;
+  videoPath: string;
+  createdAt: Date;
+  kind: { name: string };
+  user: { name: string; avatar: string | null };
+};
+
+export type DashboardFeedItem = {
+  id: number;
+  body: string;
+  createdAt: Date;
+  user: { name: string; avatar: string | null };
+};
+
+export type DashboardRequestItem = {
+  id: number;
+  body: string;
+  adminReply: string | null;
+  adminReplyAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  user: { name: string; avatar: string | null };
+};
+
+const panelCard = "flex h-full min-h-0 flex-col overflow-hidden";
+const panelBody = "flex min-h-0 flex-1 flex-col overflow-hidden p-0";
+const panelScroll = "min-h-0 flex-1 overflow-y-auto overscroll-contain";
+
+export function DashboardRecentVideos({ videos }: { videos: DashboardVideo[] }) {
+  return (
+    <Card
+      title="Recent videos"
+      bodyClassName="p-0"
+      className="xl:sticky xl:top-28 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto"
+      actions={
+        <Link href="/study/experience" className="text-xs text-brand hover:underline">
+          All
+        </Link>
+      }
+    >
+      {videos.length === 0 ? (
+        <EmptyState>No videos yet.</EmptyState>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {videos.map((v) => (
+            <li key={v.id}>
+              <Link
+                href={`/study/experience?play=${v.id}`}
+                className="flex gap-2.5 px-3 py-2.5 hover:bg-slate-50"
+              >
+                <div className="relative aspect-video w-[4.5rem] shrink-0 overflow-hidden rounded bg-neutral-900">
+                  <video
+                    className="h-full w-full object-cover"
+                    src={fileUrl(v.videoPath)}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    aria-hidden
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-xs font-medium leading-snug text-slate-900">{v.title}</p>
+                  <p className="mt-0.5 truncate text-[10px] text-slate-500">
+                    {v.kind.name} · {v.user.name}
+                  </p>
+                  <p className="text-[10px] text-slate-400">{v.createdAt.toLocaleDateString()}</p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function CommentFeedList({ items }: { items: DashboardFeedItem[] }) {
+  if (items.length === 0) {
+    return <EmptyState>No comments yet.</EmptyState>;
+  }
+  return (
+    <ul className="divide-y divide-slate-100">
+      {items.map((item) => (
+        <li key={item.id} className="px-3 py-2.5">
+          <div className="flex items-start gap-2">
+            <Avatar name={item.user.name} avatar={item.user.avatar} size={22} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-medium text-slate-600">
+                {item.user.name}
+                <span className="font-normal text-slate-400"> · {item.createdAt.toLocaleString()}</span>
+              </p>
+              <p className="mt-0.5 whitespace-pre-wrap text-xs text-slate-800">{item.body}</p>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AdminReplyBlock({ reply, at }: { reply: string; at: Date | null }) {
+  return (
+    <div className="mt-2.5 rounded-lg border border-brand/15 bg-brand/[0.04] px-3 py-2.5">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-brand">Admin reply</p>
+      <p className="mt-0.5 text-[10px] text-slate-400">{at ? at.toLocaleString() : "—"}</p>
+      <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-slate-800">{reply}</p>
+    </div>
+  );
+}
+
+function RequestStatusBadge({ replied }: { replied: boolean }) {
+  return replied ? (
+    <Badge tone="emerald">Replied</Badge>
+  ) : (
+    <Badge tone="amber">Awaiting reply</Badge>
+  );
+}
+
+function RequestThread({ request, admin }: { request: DashboardRequestItem; admin: boolean }) {
+  const replied = Boolean(request.adminReply?.trim());
+
+  return (
+    <article className="px-3 py-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2">
+          {admin ? <Avatar name={request.user.name} avatar={request.user.avatar} size={24} /> : null}
+          <div className="min-w-0">
+            {admin ? <p className="text-xs font-semibold text-slate-800">{request.user.name}</p> : null}
+            <p className="text-[10px] text-slate-500">Sent {request.createdAt.toLocaleString()}</p>
+          </div>
+        </div>
+        <RequestStatusBadge replied={replied} />
+      </div>
+      <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2.5">
+        <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-800">{request.body}</p>
+      </div>
+      {replied && request.adminReply ? (
+        <AdminReplyBlock reply={request.adminReply} at={request.adminReplyAt} />
+      ) : admin ? (
+        <p className="mt-2 text-[10px] font-medium text-amber-700">No reply yet</p>
+      ) : (
+        <p className="mt-2 text-[10px] text-slate-500">The admin has not replied yet.</p>
+      )}
+      {admin && !replied && (
+        <ActionForm action={replyToMemberRequest} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+          <input type="hidden" name="requestId" value={request.id} />
+          <label className="block text-[10px] font-medium text-slate-600">Reply to {request.user.name}</label>
+          <textarea
+            name="adminReply"
+            rows={2}
+            className="input min-h-0 w-full resize-y text-xs"
+            placeholder="Type your answer…"
+            required
+          />
+          <button type="submit" className="btn btn-primary btn-sm w-full">Send reply</button>
+        </ActionForm>
+      )}
+    </article>
+  );
+}
+
+function RequestFeedList({
+  requests,
+  admin,
+  emptyLabel,
+}: {
+  requests: DashboardRequestItem[];
+  admin: boolean;
+  emptyLabel: string;
+}) {
+  if (requests.length === 0) {
+    return <EmptyState>{emptyLabel}</EmptyState>;
+  }
+  return (
+    <ul className="divide-y divide-slate-100">
+      {requests.map((r) => (
+        <li key={r.id}>
+          <RequestThread request={r} admin={admin} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function DashboardMemberRequests({
+  requests,
+  admin,
+}: {
+  requests: DashboardRequestItem[];
+  admin: boolean;
+}) {
+  const unrepliedCount = requests.filter((r) => !r.adminReply).length;
+
+  return (
+    <Card
+      title={admin ? `Member requests (${unrepliedCount})` : "Requests to admin"}
+      className={panelCard}
+      bodyClassName={panelBody}
+    >
+      <div className={panelScroll}>
+        {admin ? (
+          <RequestFeedList requests={requests} admin={admin} emptyLabel="No member requests yet." />
+        ) : (
+          <>
+            {requests.length > 0 ? (
+              <div className="border-b border-slate-100 bg-slate-50/60 px-3 py-2">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Your history</p>
+                <p className="text-[10px] text-slate-400">{requests.length} request{requests.length === 1 ? "" : "s"}</p>
+              </div>
+            ) : null}
+            <RequestFeedList
+              requests={requests}
+              admin={false}
+              emptyLabel="No requests yet. Send a private message below."
+            />
+          </>
+        )}
+      </div>
+      {!admin && (
+        <div className="shrink-0 border-t border-slate-200 bg-white px-3 py-3">
+          <ActionForm action={createMemberRequest} resetOnSuccess className="space-y-2">
+            <textarea
+              name="body"
+              rows={2}
+              className="input min-h-[2.75rem] w-full resize-y text-xs"
+              placeholder="Describe what you need help with…"
+              required
+            />
+            <button type="submit" className="btn btn-primary btn-sm w-full">Send request</button>
+          </ActionForm>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export function DashboardComments({ comments }: { comments: DashboardFeedItem[] }) {
+  return (
+    <Card title="Comments" className={panelCard} bodyClassName={panelBody}>
+      <div className={panelScroll}>
+        <CommentFeedList items={comments} />
+      </div>
+      <div className="shrink-0 border-t border-slate-100 bg-white p-3">
+        <ActionForm action={createMemberComment} resetOnSuccess className="space-y-2">
+          <textarea
+            name="body"
+            rows={2}
+            className="input min-h-0 w-full resize-y text-xs"
+            placeholder="Share an update with everyone…"
+            required
+          />
+          <button type="submit" className="btn btn-primary btn-sm w-full">Post comment</button>
+        </ActionForm>
+      </div>
+    </Card>
+  );
+}
+
+/** Viewport-tall sidebar: requests get more room so history and compose stay readable. */
+const rightColumnShell =
+  "grid h-[min(42rem,calc(100dvh-8rem))] w-full min-h-0 grid-rows-[minmax(0,54%)_minmax(0,46%)] gap-3 sm:h-[min(44rem,calc(100dvh-8rem))] xl:h-[calc(100dvh-8rem)]";
+
+export function DashboardRightColumn({
+  requests,
+  comments,
+  admin,
+}: {
+  requests: DashboardRequestItem[];
+  comments: DashboardFeedItem[];
+  admin: boolean;
+}) {
+  return (
+    <div className={cn(rightColumnShell)}>
+      <div className="min-h-0 overflow-hidden">
+        <DashboardMemberRequests requests={requests} admin={admin} />
+      </div>
+      <div className="min-h-0 overflow-hidden">
+        <DashboardComments comments={comments} />
+      </div>
+    </div>
+  );
+}
