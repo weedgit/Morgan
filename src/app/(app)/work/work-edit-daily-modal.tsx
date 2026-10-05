@@ -4,6 +4,7 @@ import { useId } from "react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatHours } from "@/lib/constants";
+import { formatDailyRange } from "@/lib/daily-datetime";
 import { canMemberPlanPeriod } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
 import { ActionForm, ConfirmButton } from "@/components/forms";
@@ -68,7 +69,7 @@ export function EditDailyModal({
         <input type="hidden" name="modal" value="1" />
         {progressOnly ? (
           <p className="text-sm text-slate-500">
-            Title and work note stay as entered. You can update status, progress, spent time, and start/end times for today.
+            Title and work note stay as entered. You can update status, progress, spent time, and start/end date & time for today.
           </p>
         ) : null}
         {closed ? (
@@ -147,8 +148,8 @@ export function DailyTaskCard({
 }) {
   const [open, setOpen] = useState(false);
   const editMode = canEditDaily ? mode : null;
-  const timeLabel =
-    item.timeFrom && item.timeTo ? `${item.timeFrom} – ${item.timeTo}` : null;
+  const timeLabel = formatDailyRange(item.timeFrom, item.timeTo, item.date);
+  const timeDisplay = timeLabel === "—" ? null : timeLabel;
 
   return (
     <>
@@ -174,10 +175,10 @@ export function DailyTaskCard({
         >
           {item.description?.trim() ? item.description : "—"}
         </p>
-        {(timeLabel || item.spentHours > 0) && (
+        {(timeDisplay || item.spentHours > 0) && (
           <p className="mt-1 text-[10px] tabular-nums text-slate-500">
-            {timeLabel}
-            {timeLabel && item.spentHours > 0 ? " · " : ""}
+            {timeDisplay}
+            {timeDisplay && item.spentHours > 0 ? " · " : ""}
             {item.spentHours > 0 ? formatHours(item.spentHours) : null}
           </p>
         )}

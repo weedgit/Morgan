@@ -2,6 +2,7 @@
 
 import { TASK_STATUSES } from "@/lib/constants";
 import { Field } from "@/components/ui";
+import { DailyDateTimeRangeFields } from "./daily-datetime-fields";
 
 export type DailyFieldValues = {
   date: string;
@@ -102,27 +103,18 @@ export function DailyFieldsForm({
         </Field>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:col-span-2">
-        <Field label="Start time">
-          {closed ? (
-            <>
-              <input type="hidden" name="timeFrom" value={values.timeFrom ?? ""} />
-              <div className="input flex items-center bg-slate-50 text-slate-700">{values.timeFrom || "—"}</div>
-            </>
-          ) : (
-            <input name="timeFrom" type="time" className="input" defaultValue={values.timeFrom ?? ""} />
-          )}
-        </Field>
-        <Field label="End time">
-          {closed ? (
-            <>
-              <input type="hidden" name="timeTo" value={values.timeTo ?? ""} />
-              <div className="input flex items-center bg-slate-50 text-slate-700">{values.timeTo || "—"}</div>
-            </>
-          ) : (
-            <input name="timeTo" type="time" className="input" defaultValue={values.timeTo ?? ""} />
-          )}
-        </Field>
+      <div className="sm:col-span-2">
+        <DailyDateTimeRangeFields
+          planDate={values.date}
+          timeFrom={values.timeFrom}
+          timeTo={values.timeTo}
+          closed={closed}
+        />
+        {!closed ? (
+          <p className="mt-1.5 text-xs text-slate-500">
+            Plan date is when you record the work. Start and end can be on an earlier day (24-hour clock, e.g. 09:00–23:30).
+          </p>
+        ) : null}
       </div>
     </div>
   );

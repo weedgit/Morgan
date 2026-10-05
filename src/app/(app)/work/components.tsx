@@ -1,4 +1,5 @@
 import { formatHours } from "@/lib/constants";
+import { formatDailyRange } from "@/lib/daily-datetime";
 import { addDays, parseDate } from "@/lib/dates";
 import { averageTaskProgress } from "@/lib/task-progress";
 import { DailyDayPercentInline } from "./work-daily-day-percent";
@@ -171,7 +172,7 @@ export function DailyTable({ items }: { items: DailyRow[]; canEditDaily?: boolea
             </td>
             <td><StatusBadge status={d.status} progress={d.progress} /></td>
             <td className="whitespace-nowrap text-slate-500">
-              {d.timeFrom && d.timeTo ? `${d.timeFrom} – ${d.timeTo}` : "—"}
+              {formatDailyRange(d.timeFrom, d.timeTo, d.date)}
             </td>
             <td>{formatHours(d.spentHours)}</td>
           </tr>

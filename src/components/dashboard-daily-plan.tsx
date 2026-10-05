@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { formatHours } from "@/lib/constants";
+import { formatDailyRange } from "@/lib/daily-datetime";
 import { dayLabel } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { workPageHref } from "@/lib/work";
@@ -120,7 +121,7 @@ export async function DashboardMembersDailyPlan({ today }: { today: string }) {
                 )}
                 {d ? (
                   <td>
-                    <TaskCard task={d} />
+                    <TaskCard task={d} planDate={today} />
                   </td>
                 ) : (
                   <td className="text-sm text-slate-400">No daily To Dos</td>
@@ -153,6 +154,7 @@ export async function DashboardMembersDailyPlan({ today }: { today: string }) {
 
 function TaskCard({
   task,
+  planDate,
 }: {
   task: {
     id: number;
@@ -165,11 +167,12 @@ function TaskCard({
     timeTo: string | null;
     task: { visibility: string } | null;
   };
+  planDate: string;
 }) {
   const description = task.description?.trim();
   const tone = task.task?.visibility === "FUND" ? TASK_KIND.FUND : TASK_KIND.COMMON;
 
-  const time = task.timeFrom && task.timeTo ? `${task.timeFrom} – ${task.timeTo}` : "—";
+  const time = formatDailyRange(task.timeFrom, task.timeTo, planDate);
 
   return (
     <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
