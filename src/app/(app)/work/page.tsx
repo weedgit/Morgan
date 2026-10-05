@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { formatHours } from "@/lib/constants";
 import {
@@ -162,6 +163,16 @@ export default async function WorkPage({
       })()
     : user.id;
 
+  if (admin && members.length > 0) {
+    const raw = sp.member;
+    const n = Number(raw || "");
+    const memberInUrl =
+      raw !== undefined && raw !== "" && Number.isFinite(n) && members.some((m) => m.id === n);
+    if (!memberInUrl) {
+      redirect(workPageHref({ date, memberId: effectiveMemberId, week }));
+    }
+  }
+
   const query: PageQuery = { date, memberId: effectiveMemberId, week };
 
   const weekPlanTasks = await prisma.task.findMany({
@@ -269,9 +280,7 @@ export default async function WorkPage({
   return (
     <div className="-mx-6 -mt-2 bg-slate-100 px-6 pt-4 pb-8">
       <div className="mb-6 space-y-3 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm">
-        <Suspense fallback={<div className="h-11 rounded-lg border border-slate-300 bg-slate-50" aria-hidden />}>
-          <WorkMemberTabBar tabs={memberTabItems} />
-        </Suspense>
+        <WorkMemberTabBar tabs={memberTabItems} activeMemberId={effectiveMemberId} />
         {admin ? (
           <div className="flex justify-end border-t border-slate-100 pt-3">
             <Suspense fallback={null}>

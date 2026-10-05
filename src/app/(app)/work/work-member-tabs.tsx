@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Avatar, cn } from "@/components/ui";
 
 export type WorkMemberTab = {
@@ -23,36 +22,33 @@ function tabLabel(name: string, avatar: string | null) {
   );
 }
 
-function activeMemberId(tabs: WorkMemberTab[], memberParam: string | null): number | null {
-  if (tabs.length === 0) return null;
-  const n = Number(memberParam || "");
-  if (Number.isFinite(n) && tabs.some((t) => t.id === n)) return n;
-  return tabs[0]?.id ?? null;
-}
-
-export function WorkMemberTabBar({ tabs }: { tabs: WorkMemberTab[] }) {
-  const searchParams = useSearchParams();
-  const urlActiveId = activeMemberId(tabs, searchParams.get("member"));
+export function WorkMemberTabBar({
+  tabs,
+  activeMemberId,
+}: {
+  tabs: WorkMemberTab[];
+  activeMemberId: number;
+}) {
+  const router = useRouter();
   const [pendingId, setPendingId] = useState<number | null>(null);
-  const activeId = pendingId ?? urlActiveId;
 
   useEffect(() => {
-    if (pendingId != null && pendingId === urlActiveId) setPendingId(null);
-  }, [pendingId, urlActiveId]);
+    setPendingId(null);
+  }, [activeMemberId]);
+
+  const highlightedId = pendingId ?? activeMemberId;
 
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-300">
       <div className="flex w-max min-w-full" role="tablist" aria-label="Members">
         {tabs.map((tab, i) => {
-          const active = tab.id === activeId;
+          const active = tab.id === highlightedId;
           return (
-            <Link
+            <button
               key={tab.id}
-              href={tab.href}
-              scroll={false}
+              type="button"
               role="tab"
               aria-selected={active}
-              aria-current={active ? "page" : undefined}
               className={cn(
                 "relative inline-flex min-w-[7.25rem] shrink-0 touch-manipulation items-center justify-center gap-2 px-5 py-2.5 text-sm transition select-none",
                 i > 0 && "border-l border-slate-300",
@@ -61,11 +57,13 @@ export function WorkMemberTabBar({ tabs }: { tabs: WorkMemberTab[] }) {
                   : "bg-slate-100 font-medium text-slate-500 hover:bg-white hover:text-slate-800",
               )}
               onClick={() => {
-                if (tab.id !== urlActiveId) setPendingId(tab.id);
+                if (tab.id === activeMemberId) return;
+                setPendingId(tab.id);
+                router.push(tab.href, { scroll: false });
               }}
             >
               {tabLabel(tab.name, tab.avatar)}
-            </Link>
+            </button>
           );
         })}
       </div>
