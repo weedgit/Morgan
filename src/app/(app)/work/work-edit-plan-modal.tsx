@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { isPastPlanPeriod, periodLabel } from "@/lib/dates";
+import { isPastPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
 import { ActionForm, ConfirmButton } from "@/components/forms";
 import { Modal } from "@/components/modal";
 import { deleteTask, updateTask } from "./actions";
@@ -18,6 +18,7 @@ export function EditPlanModal({
   members,
   memberName,
   serverToday,
+  serverNow,
   canDelete,
 }: {
   task: TaskTableRow;
@@ -27,15 +28,16 @@ export function EditPlanModal({
   members: MemberOption[];
   memberName: string;
   serverToday: string;
+  serverNow: string;
   canDelete: boolean;
 }) {
   const formId = useId();
   const memberMode = !admin;
   const periodDate = task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey;
   const description = `${periodLabel(task.periodType, task.periodKey)} · ${memberName}`;
-  const scope = task.periodType === "WEEK" ? "WEEK" : "MONTH";
-  const closed = !admin && isPastPlanPeriod(scope, task.periodKey, serverToday);
-  const contentLocked = !admin;
+  const weekOpen = task.periodType === "WEEK" && memberCanReviseCreated(task.createdAt, serverNow);
+  const closed = !admin && (task.periodType === "WEEK" ? !weekOpen : isPastPlanPeriod("MONTH", task.periodKey, serverToday));
+  const contentLocked = !admin && task.periodType !== "WEEK";
 
   return (
     <Modal open={open} onClose={onClose} title="Edit plan" description={description} wide>
@@ -46,11 +48,18 @@ export function EditPlanModal({
         refreshOnSuccess
         onSuccess={() => onClose()}
       >
+        {!admin && task.periodType === "WEEK" && !closed ? (
+          <p className="text-sm text-slate-500">You can change this To Do for 24 hours after you create it.</p>
+        ) : null}
         {contentLocked && !closed ? (
           <p className="text-sm text-slate-500">Title and description stay as entered. You can update progress for this period.</p>
         ) : null}
         {closed ? (
-          <p className="text-sm text-slate-600">This plan is closed. Ask an admin if it needs a change.</p>
+          <p className="text-sm text-slate-600">
+            {task.periodType === "WEEK"
+              ? "This To Do is read-only after 24 hours. Only an admin can change it."
+              : "This plan is closed. Ask an admin if it needs a change."}
+          </p>
         ) : null}
         <TaskFields
           key={`${task.id}-${task.status}-${task.visibility}-${task.amount ?? ""}`}

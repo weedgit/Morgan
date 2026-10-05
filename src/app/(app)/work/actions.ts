@@ -7,6 +7,7 @@ import { TASK_STATUSES, VISIBILITIES, oneOf } from "@/lib/constants";
 import {
   canMemberPlanPeriod,
   isPastPlanPeriod,
+  memberCanReviseCreated,
   isValidDateStr,
   monthKeyOf,
   todayStr,
@@ -81,6 +82,7 @@ async function parseTaskForm(formData: FormData) {
 }
 
 const CLOSED_PLAN = "This plan is closed. Only an admin can change it.";
+const LOCKED_AFTER_DAY = "This To Do is read-only after 24 hours. Only an admin can change it.";
 
 function workUrl(periodType: string, periodKey: string) {
   const date = periodType === "MONTH" ? `${periodKey}-01` : periodKey;
@@ -134,6 +136,23 @@ export async function updateTask(taskId: number, formData: FormData) {
       return { error: "You can only change your own plans." };
     }
     if (!ownsPlan) return { error: "You can only change your own plans." };
+    if (old.periodType === "WEEK") {
+      const createdByMember = old.createdById === me.id || (old.createdById == null && old.assigneeId === me.id);
+      if (!createdByMember) return { error: "You can only change To Dos you created." };
+      if (!memberCanReviseCreated(old.createdAt)) return { error: LOCKED_AFTER_DAY };
+      await prisma.task.update({
+        where: { id: taskId },
+        data: {
+          title: parsed.data.title,
+          description: parsed.data.description,
+          status: parsed.data.status,
+          progress: parsed.data.progress,
+        },
+      });
+      revalidatePath("/work");
+      revalidatePath(`/work/tasks/${taskId}`);
+      return { ok: "To Do saved." };
+    }
     if (isPastPlanPeriod(old.periodType, old.periodKey)) return { error: CLOSED_PLAN };
     await prisma.task.update({
       where: { id: taskId },
@@ -163,8 +182,10 @@ export async function deleteTask(taskId: number) {
   if (!isAdmin(me)) {
     const ownsPlan = task.assigneeId === me.id || task.createdById === me.id;
     if (!ownsPlan) return;
-    const scope = task.periodType === "MONTH" ? "MONTH" : "WEEK";
-    if (!canMemberPlanPeriod(scope, task.periodKey)) return;
+    if (task.periodType === "WEEK") {
+      const createdByMember = task.createdById === me.id || (task.createdById == null && task.assigneeId === me.id);
+      if (!createdByMember || !memberCanReviseCreated(task.createdAt)) return;
+    } else if (!canMemberPlanPeriod("MONTH", task.periodKey)) return;
   }
 
   await prisma.task.delete({ where: { id: taskId } });
@@ -178,14 +199,14 @@ export async function updateMyTaskStatus(taskId: number, formData: FormData) {
   if (
     !task ||
     task.periodType !== "WEEK" ||
-    (task.assigneeId !== me.id && task.createdById !== me.id)
+    (task.createdById !== me.id && !(task.createdById == null && task.assigneeId === me.id))
   ) {
-    return { error: "You can only update your own week plan." };
+    return { error: "You can only update a week To Do you created." };
   }
 
   const status = oneOf(TASK_STATUSES, formData.get("status"), "TODO");
 
-  if (isPastPlanPeriod("WEEK", task.periodKey)) return { error: CLOSED_PLAN };
+  if (!memberCanReviseCreated(task.createdAt)) return { error: LOCKED_AFTER_DAY };
 
   const progressResult = progressFromForm(status, formData.get("progress"));
   if ("error" in progressResult) return { error: progressResult.error };
@@ -338,24 +359,13 @@ export async function updateDaily(dailyId: number, formData: FormData) {
     return { error: "You can only edit daily To Dos you manage." };
   }
   if (!isAdmin(me)) {
-    if (isPastPlanPeriod("DAY", daily.date)) return { error: CLOSED_PLAN };
-    if (daily.date > todayStr()) {
-      const parsed = await parseDailyForm(formData, daily.userId);
-      if ("error" in parsed) return { error: parsed.error };
-      await prisma.dailyTask.update({ where: { id: dailyId }, data: parsed.data });
-    } else {
-      const status = oneOf(TASK_STATUSES, formData.get("status"), daily.status);
-      const progressResult = progressFromForm(status, formData.get("progress"));
-      if ("error" in progressResult) return { error: progressResult.error };
-      await prisma.dailyTask.update({
-        where: { id: dailyId },
-        data: {
-          status,
-          progress: progressResult.progress,
-          spentHours: Math.max(0, num(formData.get("spentHours"))),
-        },
-      });
-    }
+    if (!memberCanReviseCreated(daily.createdAt)) return { error: LOCKED_AFTER_DAY };
+    const parsed = await parseDailyForm(formData, daily.userId);
+    if ("error" in parsed) return { error: parsed.error };
+    await prisma.dailyTask.update({
+      where: { id: dailyId },
+      data: { ...parsed.data, userId: daily.userId, date: daily.date },
+    });
     revalidatePath("/work");
     revalidatePath(`/work/daily/${dailyId}`);
     if (formData.get("modal") === "1") return { ok: "Daily plan saved." };
@@ -378,7 +388,7 @@ export async function deleteDaily(dailyId: number) {
   const me = await requireUser();
   const daily = await prisma.dailyTask.findUnique({ where: { id: dailyId } });
   if (!daily || !canManageDailyTask(me, daily.userId)) return;
-  if (!isAdmin(me) && !canMemberPlanPeriod("DAY", daily.date)) return;
+  if (!isAdmin(me) && !memberCanReviseCreated(daily.createdAt)) return;
   await prisma.dailyTask.delete({ where: { id: dailyId } });
   const remaining = await prisma.dailyTask.count({
     where: { userId: daily.userId, date: daily.date },

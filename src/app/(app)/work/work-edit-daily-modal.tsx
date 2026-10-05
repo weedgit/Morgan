@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { useState } from "react";
 import { formatHours } from "@/lib/constants";
-import { canMemberPlanPeriod } from "@/lib/dates";
+import { memberCanReviseCreated } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
 import { ActionForm, ConfirmButton } from "@/components/forms";
 import { Modal } from "@/components/modal";
@@ -32,19 +32,19 @@ export function EditDailyModal({
   onClose,
   mode = "full",
   admin = false,
-  serverToday,
+  serverNow,
 }: {
   item: DailyRow;
   open: boolean;
   onClose: () => void;
   mode?: "full" | "progress" | "closed";
   admin?: boolean;
-  serverToday: string;
+  serverNow: string;
 }) {
   const formId = useId();
-  const closed = mode === "closed";
-  const progressOnly = mode === "progress";
-  const canDelete = admin || canMemberPlanPeriod("DAY", item.date, serverToday);
+  const closed = mode === "closed" || (!admin && !memberCanReviseCreated(item.createdAt, serverNow));
+  const progressOnly = mode === "progress" && !closed;
+  const canDelete = admin || memberCanReviseCreated(item.createdAt, serverNow);
 
   return (
     <Modal
@@ -62,13 +62,16 @@ export function EditDailyModal({
         onSuccess={() => onClose()}
       >
         <input type="hidden" name="modal" value="1" />
+        {!admin && !closed && !progressOnly ? (
+          <p className="text-sm text-slate-500">You can change this To Do for 24 hours after you create it.</p>
+        ) : null}
         {progressOnly ? (
           <p className="text-sm text-slate-500">
             Title and work note stay as entered. You can update status, progress, and spent time for today.
           </p>
         ) : null}
         {closed ? (
-          <p className="text-sm text-slate-600">This day is closed. Ask an admin if it needs a change.</p>
+          <p className="text-sm text-slate-600">This To Do is read-only after 24 hours. Only an admin can change it.</p>
         ) : null}
         <div>
           <h2 className="mb-3 text-sm font-semibold text-slate-800">Daily work</h2>
@@ -106,14 +109,14 @@ export function DailyEditModalButton({
   label = "Edit plan",
   className = "btn btn-secondary btn-xs shrink-0",
   admin = false,
-  serverToday,
+  serverNow,
 }: {
   item: DailyRow;
   canEdit: boolean;
   label?: string;
   className?: string;
   admin?: boolean;
-  serverToday: string;
+  serverNow: string;
 }) {
   const [open, setOpen] = useState(false);
   if (!canEdit) return null;
@@ -123,7 +126,7 @@ export function DailyEditModalButton({
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {label}
       </button>
-      <EditDailyModal item={item} open={open} onClose={() => setOpen(false)} admin={admin} serverToday={serverToday} />
+      <EditDailyModal item={item} open={open} onClose={() => setOpen(false)} admin={admin} serverNow={serverNow} />
     </>
   );
 }
@@ -133,13 +136,13 @@ export function DailyTaskCard({
   canEditDaily,
   mode = null,
   adminEdit = false,
-  serverToday,
+  serverNow,
 }: {
   item: DailyRow;
   canEditDaily: boolean;
   mode?: "full" | "progress" | "closed" | null;
   adminEdit?: boolean;
-  serverToday: string;
+  serverNow: string;
 }) {
   const [open, setOpen] = useState(false);
   const editMode = canEditDaily ? mode : null;
@@ -181,7 +184,7 @@ export function DailyTaskCard({
           onClose={() => setOpen(false)}
           mode={editMode}
           admin={adminEdit}
-          serverToday={serverToday}
+          serverNow={serverNow}
         />
       ) : null}
     </>

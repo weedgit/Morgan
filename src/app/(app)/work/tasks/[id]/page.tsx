@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { canMemberPlanPeriod, isPastPlanPeriod, periodLabel } from "@/lib/dates";
+import { canMemberPlanPeriod, isPastPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { canSeeTask, getActiveMembers, workPageHref } from "@/lib/work";
 import { displayTaskProgress } from "@/lib/task-progress";
@@ -30,12 +30,12 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     },
   });
   const ownsPlan = task.assigneeId === user.id || task.createdById === user.id;
-  const openPeriod =
-    (task.periodType === "WEEK" || task.periodType === "MONTH") &&
-    canMemberPlanPeriod(task.periodType, task.periodKey);
-  const canEditPlan = admin || (ownsPlan && (task.periodType === "WEEK" || task.periodType === "MONTH"));
-  const canDeletePlan = admin || (ownsPlan && openPeriod);
-  const closed = !admin && isPastPlanPeriod(task.periodType, task.periodKey);
+  const createdWeek = task.createdById === user.id || (task.createdById == null && task.assigneeId === user.id);
+  const weekOpen = task.periodType === "WEEK" && createdWeek && memberCanReviseCreated(task.createdAt);
+  const monthOpen = task.periodType === "MONTH" && canMemberPlanPeriod(task.periodType, task.periodKey);
+  const canEditPlan = admin || (ownsPlan && (weekOpen || task.periodType === "MONTH"));
+  const canDeletePlan = admin || (ownsPlan && (weekOpen || monthOpen));
+  const closed = !admin && task.periodType === "MONTH" && isPastPlanPeriod(task.periodType, task.periodKey);
   const backDate = task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey;
   const backUrl = workPageHref({ date: backDate });
 
@@ -62,7 +62,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   key={task.status}
                   members={await getActiveMembers()}
                   memberMode={!admin}
-                  contentLocked={!admin}
+                  lockPeriod={!admin && task.periodType === "WEEK" ? "WEEK" : undefined}
+                  compactModal={!admin && task.periodType === "WEEK"}
+                  contentLocked={!admin && task.periodType !== "WEEK"}
                   closed={closed}
                   values={{
                     periodType: task.periodType,

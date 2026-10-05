@@ -23,6 +23,19 @@ export function todayStr(): string {
   return toDateStr(new Date());
 }
 
+/** Members may revise a Week or Daily To Do they created until this long after `createdAt`. */
+export const MEMBER_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function memberCanReviseCreated(
+  createdAt: Date | string,
+  now: Date | string | number = new Date(),
+): boolean {
+  const created = new Date(createdAt).getTime();
+  const at = new Date(now).getTime();
+  if (!Number.isFinite(created) || !Number.isFinite(at)) return false;
+  return at - created < MEMBER_EDIT_WINDOW_MS;
+}
+
 /** True only for the day, week, or month that contains `today`. Uses the server date when `today` is omitted. */
 export function isCurrentPlanPeriod(scope: string, periodKey: string, today = todayStr()): boolean {
   if (scope === "DAY") return periodKey === today;

@@ -11,5 +11,6 @@ export type DailyRow = {
   commNote: string | null;
   visitStatus: string;
   visitNote: string | null;
+  createdAt: string;
   user?: { name: string; avatar: string | null };
 };

@@ -1,5 +1,5 @@
 import { formatHours } from "@/lib/constants";
-import { addDays, parseDate } from "@/lib/dates";
+import { addDays, memberCanReviseCreated, parseDate } from "@/lib/dates";
 import { averageTaskProgress } from "@/lib/task-progress";
 import { DailyDayPercentInline } from "./work-daily-day-percent";
 import { DailyTaskCard } from "./work-edit-daily-modal";
@@ -36,6 +36,7 @@ export function DailyWeekBoard({
   canEditDaily = false,
   adminEdit = false,
   serverToday,
+  serverNow,
 }: {
   weekKey: string;
   monthStart: string;
@@ -48,6 +49,7 @@ export function DailyWeekBoard({
   canEditDaily?: boolean;
   adminEdit?: boolean;
   serverToday: string;
+  serverNow: string;
 }) {
   const today = serverToday;
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekKey, i));
@@ -143,16 +145,12 @@ export function DailyWeekBoard({
                         mode={
                           !canEditDaily
                             ? null
-                            : adminEdit
+                            : adminEdit || memberCanReviseCreated(item.createdAt, serverNow)
                               ? "full"
-                              : day < today
-                                ? "closed"
-                                : day === today
-                                  ? "progress"
-                                  : "full"
+                              : null
                         }
                         adminEdit={adminEdit}
-                        serverToday={serverToday}
+                        serverNow={serverNow}
                       />
                     ))}
                     {canAdd && hints?.copy ? (

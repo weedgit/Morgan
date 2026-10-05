@@ -161,51 +161,56 @@ export default async function WorkPage({
 
   const query: PageQuery = { date, memberId: effectiveMemberId, week };
 
-  const weekPlanTasks = await prisma.task.findMany({
-    where: {
-      AND: [
-        visibleTaskWhere(user),
-        { periodType: "WEEK", periodKey: { in: weeks } },
-        { assigneeId: effectiveMemberId },
-      ],
-    },
-    select: { periodKey: true, status: true, progress: true },
-  });
-
-  const monthPlanTasks = await prisma.task.findMany({
-    where: {
-      AND: [
-        visibleTaskWhere(user),
-        { periodType: "MONTH", periodKey: month },
-        { assigneeId: effectiveMemberId },
-      ],
-    },
-    select: { status: true, progress: true },
-  });
-
-  const planRollups = await prisma.workPlanRollup.findMany({
-    where: {
-      userId: effectiveMemberId,
-      OR: [
-        { scope: "WEEK", periodKey: { in: weeks } },
-        { scope: "MONTH", periodKey: month },
-      ],
-    },
-    select: { scope: true, periodKey: true, progress: true },
-  });
+  const canEditPlanRollups = admin || effectiveMemberId === user.id;
+  const canEditDailyPlan = canEditPlanRollups;
+  const weekEnd = addDays(weekKey, 6);
+  const [weekPlanTasks, monthPlanTasks, planRollups, monthAverageSpend, weekAverageSpend, priorDailyTasks] =
+    await Promise.all([
+      prisma.task.findMany({
+        where: {
+          AND: [
+            visibleTaskWhere(user),
+            { periodType: "WEEK", periodKey: { in: weeks } },
+            { assigneeId: effectiveMemberId },
+          ],
+        },
+        select: { periodKey: true, status: true, progress: true },
+      }),
+      prisma.task.findMany({
+        where: {
+          AND: [
+            visibleTaskWhere(user),
+            { periodType: "MONTH", periodKey: month },
+            { assigneeId: effectiveMemberId },
+          ],
+        },
+        select: { status: true, progress: true },
+      }),
+      prisma.workPlanRollup.findMany({
+        where: {
+          userId: effectiveMemberId,
+          OR: [
+            { scope: "WEEK", periodKey: { in: weeks } },
+            { scope: "MONTH", periodKey: month },
+          ],
+        },
+        select: { scope: true, periodKey: true, progress: true },
+      }),
+      averageDailyPlanSpendHours(effectiveMemberId, start, end, start, end),
+      averageDailyPlanSpendHours(effectiveMemberId, weekKey, weekEnd, start, end),
+      canEditDailyPlan && effectiveMemberId
+        ? prisma.dailyTask.findMany({
+            where: { userId: effectiveMemberId, date: { lt: date } },
+            select: { date: true, title: true, description: true, createdAt: true },
+            orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+          })
+        : Promise.resolve([]),
+    ]);
 
   const rollupMap = buildRollupMap(planRollups);
   const weekPercent = (wk: string) => resolvedWeekPercent(wk, weekPlanTasks, rollupMap);
   const currentWeekPercent = weekPercent(weekKey);
   const monthTotalPercent = resolvedMonthPercent(month, monthPlanTasks, rollupMap);
-
-  const canEditPlanRollups = admin || effectiveMemberId === user.id;
-  const canEditDailyPlan = canEditPlanRollups;
-  const weekEnd = addDays(weekKey, 6);
-  const [monthAverageSpend, weekAverageSpend] = await Promise.all([
-    averageDailyPlanSpendHours(effectiveMemberId, start, end, start, end),
-    averageDailyPlanSpendHours(effectiveMemberId, weekKey, weekEnd, start, end),
-  ]);
 
   const weekTabs = weeks.map((wk, i) => {
     const pct = weekPercent(wk);
@@ -237,14 +242,7 @@ export default async function WorkPage({
 
   const dailyHeaderHints =
     canEditDailyPlan && effectiveMemberId
-      ? dailyPlanHintsForDay(
-          date,
-          await prisma.dailyTask.findMany({
-            where: { userId: effectiveMemberId, date: { lt: date } },
-            select: { date: true, title: true, description: true, createdAt: true },
-            orderBy: [{ date: "asc" }, { createdAt: "asc" }],
-          }),
-        )
+      ? dailyPlanHintsForDay(date, priorDailyTasks)
       : { prefill: null, copy: null };
 
   return (
@@ -387,6 +385,7 @@ function planEditContext(props: ViewProps): PlanEditContext {
     members: props.members.map((m) => ({ id: m.id, name: m.name })),
     memberName,
     serverToday: todayStr(),
+    serverNow: new Date().toISOString(),
   };
 }
 
@@ -405,6 +404,7 @@ function mapPlanTasks(raw: Awaited<ReturnType<typeof periodTasks>>): TaskTableRo
     createdBy: t.createdBy,
     assigneeId: t.assigneeId,
     createdById: t.createdById,
+    createdAt: t.createdAt.toISOString(),
   }));
 }
 
@@ -757,7 +757,6 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
       weekKey={weekKey}
       monthStart={start}
       monthEnd={end}
-      items={items}
       logs={logs}
       memberIds={ids}
       dayHints={dayHints}
@@ -765,6 +764,23 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
       canEditDaily={canEdit}
       adminEdit={user.role === "ADMIN"}
       serverToday={todayStr()}
+      serverNow={new Date().toISOString()}
+      items={items.map((item) => ({
+        id: item.id,
+        userId: item.userId,
+        date: item.date,
+        title: item.title,
+        description: item.description,
+        status: item.status,
+        progress: item.progress,
+        spentHours: item.spentHours,
+        commStatus: item.commStatus,
+        commNote: item.commNote,
+        visitStatus: item.visitStatus,
+        visitNote: item.visitNote,
+        createdAt: item.createdAt.toISOString(),
+        user: item.user,
+      }))}
     />
   );
 }

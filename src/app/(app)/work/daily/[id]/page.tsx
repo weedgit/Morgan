@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isAdmin, requireUser } from "@/lib/auth";
-import { canMemberPlanPeriod, isPastPlanPeriod, todayStr } from "@/lib/dates";
+import { memberCanReviseCreated } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { ActionForm, ConfirmButton } from "@/components/forms";
 import { Card, PageHeader } from "@/components/ui";
@@ -20,9 +20,9 @@ export default async function EditDailyPage({ params }: { params: Promise<{ id: 
     date: daily.date,
     memberId: admin && daily.userId !== user.id ? daily.userId : undefined,
   });
-  const canDeleteDaily = admin || canMemberPlanPeriod("DAY", daily.date);
-  const closed = !admin && isPastPlanPeriod("DAY", daily.date);
-  const progressOnly = !admin && !closed && daily.date === todayStr();
+  const canRevise = admin || memberCanReviseCreated(daily.createdAt);
+  const canDeleteDaily = canRevise;
+  const closed = !canRevise;
 
   return (
     <>
@@ -38,10 +38,13 @@ export default async function EditDailyPage({ params }: { params: Promise<{ id: 
       />
       <Card className="max-w-3xl">
         <ActionForm action={updateDaily.bind(null, daily.id)} className="space-y-6">
-          <DailyFieldsForm values={daily} lockDate progressOnly={progressOnly} closed={closed} />
+          {closed ? (
+            <p className="text-sm text-slate-600">This To Do is read-only after 24 hours. Only an admin can change it.</p>
+          ) : null}
+          <DailyFieldsForm values={daily} lockDate closed={closed} />
 
           <div className="flex gap-2 border-t border-neutral-200 pt-4">
-            <button type="submit" className="btn btn-primary">Save changes</button>
+            {closed ? null : <button type="submit" className="btn btn-primary">Save changes</button>}
             <Link href={backHref} className="btn btn-secondary">Cancel</Link>
           </div>
         </ActionForm>

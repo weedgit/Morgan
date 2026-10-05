@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { canMemberPlanPeriod, periodLabel } from "@/lib/dates";
+import { canMemberPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
 import { cn, EmptyState, ProgressBar, StatusBadge, VisibilityBadge } from "@/components/ui";
 import { EditPlanModal } from "./work-edit-plan-modal";
@@ -24,6 +24,7 @@ export type TaskTableRow = {
   createdBy: { name: string; avatar: string | null } | null;
   assigneeId: number | null;
   createdById: number | null;
+  createdAt: string;
 };
 
 export type PlanEditContext = {
@@ -32,20 +33,32 @@ export type PlanEditContext = {
   members: { id: number; name: string }[];
   memberName: string;
   serverToday: string;
+  serverNow: string;
 };
+
+function ownsPlanTask(task: TaskTableRow, userId: number) {
+  return task.assigneeId === userId || task.createdById === userId;
+}
+
+function memberCreatedWeekTask(task: TaskTableRow, userId: number) {
+  return task.createdById === userId || (task.createdById == null && task.assigneeId === userId);
+}
 
 export function canEditPlanTask(task: TaskTableRow, ctx: PlanEditContext): boolean {
   if (ctx.admin) return true;
-  if (task.periodType !== "WEEK" && task.periodType !== "MONTH") return false;
-  return task.assigneeId === ctx.userId || task.createdById === ctx.userId;
+  if (task.periodType === "WEEK") {
+    return memberCreatedWeekTask(task, ctx.userId) && memberCanReviseCreated(task.createdAt, ctx.serverNow);
+  }
+  return task.periodType === "MONTH" && ownsPlanTask(task, ctx.userId);
 }
 
 export function canDeletePlanTask(task: TaskTableRow, ctx: PlanEditContext): boolean {
   if (ctx.admin) return true;
-  const ownsPlan = task.assigneeId === ctx.userId || task.createdById === ctx.userId;
-  if (!ownsPlan || (task.periodType !== "WEEK" && task.periodType !== "MONTH")) return false;
-  const scope = task.periodType === "MONTH" ? "MONTH" : "WEEK";
-  return canMemberPlanPeriod(scope, task.periodKey, ctx.serverToday);
+  if (task.periodType === "WEEK") {
+    return memberCreatedWeekTask(task, ctx.userId) && memberCanReviseCreated(task.createdAt, ctx.serverNow);
+  }
+  if (task.periodType !== "MONTH" || !ownsPlanTask(task, ctx.userId)) return false;
+  return canMemberPlanPeriod("MONTH", task.periodKey, ctx.serverToday);
 }
 
 const PLAN_GRID_CLASS =
@@ -150,6 +163,7 @@ function TaskCard({
         members={editContext.members}
         memberName={editContext.memberName}
         serverToday={editContext.serverToday}
+        serverNow={editContext.serverNow}
         canDelete={canDelete}
       />
     )}
