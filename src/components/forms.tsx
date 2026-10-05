@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { Alert } from "./ui";
 import { useToast } from "./toast";
@@ -29,7 +28,6 @@ export function ActionForm({
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const toast = useToast();
-  const router = useRouter();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,8 +44,10 @@ export function ActionForm({
       onSuccess?.(result ?? {}, fd);
       if (resetOnSuccess) formRef.current?.reset();
       setState(null);
-      if (result?.redirectTo) router.push(result.redirectTo);
-      else if (refreshOnSuccess) router.refresh();
+      // Production client navigations (router.refresh / router.push) fetch the new
+      // page and then fail to paint it, so a new To Do stays hidden until later.
+      if (result?.redirectTo) window.location.assign(result.redirectTo);
+      else if (refreshOnSuccess) window.location.reload();
     });
   }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useToast } from "@/components/toast";
 import type { DailyPlanCopyMeta } from "@/lib/daily-plan-helpers";
@@ -21,7 +20,6 @@ export function CopyLastDailyPlanButton({
 }) {
   const [pending, start] = useTransition();
   const toast = useToast();
-  const router = useRouter();
 
   if (!copy || copy.count === 0) return null;
 
@@ -49,7 +47,7 @@ export function CopyLastDailyPlanButton({
           if (result?.error) toast.error(result.error);
           else if (result?.ok) {
             toast.success(result.ok);
-            router.refresh();
+            window.location.reload();
           }
         });
       }}
