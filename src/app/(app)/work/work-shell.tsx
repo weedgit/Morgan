@@ -14,6 +14,12 @@ function urlMemberId(members: Member[], raw: string | null): number | null {
   return members[0]?.id ?? null;
 }
 
+/** Production layouts can lag `useSearchParams` after `router.push`; the address bar is authoritative. */
+function memberIdFromLocation(members: Member[]): number | null {
+  if (typeof window === "undefined") return null;
+  return urlMemberId(members, new URLSearchParams(window.location.search).get("member"));
+}
+
 /**
  * Lives in the Work layout so the member tabs stay mounted while the page below re-renders.
  * The last clicked tab always wins: each router.push supersedes the previous navigation.
@@ -33,11 +39,20 @@ export function WorkShell({
   const [isPending, startTransition] = useTransition();
   const [pendingId, setPendingId] = useState<number | null>(null);
 
-  const currentId = urlMemberId(members, searchParams.get("member"));
+  const hookMemberId = urlMemberId(members, searchParams.get("member"));
+  const [currentId, setCurrentId] = useState(hookMemberId);
 
   useEffect(() => {
-    if (pendingId != null && currentId === pendingId) setPendingId(null);
-  }, [currentId, pendingId]);
+    setCurrentId(hookMemberId);
+  }, [hookMemberId]);
+
+  useEffect(() => {
+    if (isPending) return;
+    const fromLocation = memberIdFromLocation(members);
+    if (fromLocation == null) return;
+    setCurrentId(fromLocation);
+    setPendingId((pending) => (pending === fromLocation ? null : pending));
+  }, [isPending, members]);
 
   if (pathname !== "/work") return <>{children}</>;
 
