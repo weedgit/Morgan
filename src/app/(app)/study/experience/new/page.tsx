@@ -10,7 +10,7 @@ export default async function NewExperiencePage() {
 
   return (
     <>
-      <PageHeader title="Upload video" />
+      <PageHeader title="Upload videos" />
       <Card className="max-w-3xl">
         {kinds.length === 0 ? (
           <Alert tone="info">The admin has not added any kinds yet. Ask the admin to add kinds first.</Alert>

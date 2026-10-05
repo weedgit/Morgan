@@ -44,7 +44,7 @@ export function ExperienceTabActions({
         open={newOpen}
         onClose={() => setNewOpen(false)}
         title="Upload video"
-        description="Choose a kind, a title, and the video file."
+        description="Choose a kind and one or more video files. You can upload several at once."
       >
         {kinds.length === 0 ? (
           <Alert tone="info">The admin has not added any kinds yet. Add kinds first so members can categorize videos.</Alert>

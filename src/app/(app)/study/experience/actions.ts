@@ -9,27 +9,46 @@ import { deleteUpload, resolveUpload } from "@/lib/uploads";
 
 export async function createExperience(formData: FormData) {
   const me = await requireUser();
-  const title = String(formData.get("title") || "").trim();
   const kindId = Number(formData.get("kindId") || 0);
-  const videoPath = String(formData.get("videoPath") || "") || null;
-
-  if (!title) return { error: "Title is required." };
   if (!(await prisma.experienceKind.findUnique({ where: { id: kindId } }))) return { error: "Choose a kind." };
 
-  const full = videoPath && videoPath.startsWith("videos/") ? resolveUpload(videoPath) : null;
-  if (!full || !(await stat(full).catch(() => null))) return { error: "Upload a video first." };
+  let videoPaths = formData.getAll("videoPath").map((v) => String(v).trim()).filter(Boolean);
+  let titles = formData.getAll("title").map((v) => String(v).trim()).filter(Boolean);
+  if (videoPaths.length === 0) {
+    const one = String(formData.get("videoPath") || "").trim();
+    if (one) videoPaths = [one];
+  }
+  if (titles.length === 0) {
+    const one = String(formData.get("title") || "").trim();
+    if (one) titles = [one];
+  }
 
-  const exp = await prisma.experience.create({
-    data: {
-      userId: me.id,
-      kindId,
-      title,
-      content: null,
-      videoPath,
-    },
-  });
+  if (videoPaths.length === 0) return { error: "Upload at least one video." };
+  if (videoPaths.length !== titles.length) return { error: "Each video needs a title." };
+
+  const ids: number[] = [];
+  for (let i = 0; i < videoPaths.length; i++) {
+    const videoPath = videoPaths[i];
+    const title = titles[i];
+    if (!title) return { error: "Title is required for each video." };
+    const full = videoPath.startsWith("videos/") ? resolveUpload(videoPath) : null;
+    if (!full || !(await stat(full).catch(() => null))) {
+      return { error: `Upload failed or file missing for “${title}”.` };
+    }
+    const exp = await prisma.experience.create({
+      data: {
+        userId: me.id,
+        kindId,
+        title,
+        content: null,
+        videoPath,
+      },
+    });
+    ids.push(exp.id);
+  }
+
   revalidatePath("/study/experience");
-  return { id: exp.id };
+  return { id: ids[0], ids };
 }
 
 export async function deleteExperience(id: number) {
