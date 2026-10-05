@@ -7,11 +7,12 @@
     "build": "next build",
     "prestart": "npm run build",
     "start": "node server.mjs --prod",
-    "setup": "prisma db push && node prisma/seed.mjs",
+    "setup": "prisma db push && node prisma/seed.mjs --admin-only",
+    "db:empty": "node prisma/empty-database.mjs",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "postinstall": "prisma generate",
-    "db:seed": "node prisma/seed.mjs",
+    "db:seed": "node prisma/seed.mjs --admin-only",
     "db:seed:english": "node prisma/seed.mjs --english",
     "db:seed:english:reset": "node prisma/seed.mjs --english --replace",
     "db:seed:demo": "node prisma/seed.mjs --fresh",
@@ -21,7 +22,7 @@
     "typecheck": "tsc --noEmit"
   },
   "prisma": {
-    "seed": "node prisma/seed.mjs"
+    "seed": "node prisma/seed.mjs --admin-only"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

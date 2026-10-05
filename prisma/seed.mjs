@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 const fresh = process.argv.includes("--fresh");
+const adminOnly = process.argv.includes("--admin-only");
 const memberPassword = "test123";
 
 function pad(n) {
@@ -831,6 +832,12 @@ async function refreshDashboardFeed(admin) {
 async function main() {
   const admin = await ensureAdmin();
   await migrateLegacyTasks();
+
+  if (adminOnly) {
+    console.log("Database ready (admin only). Add members in Users, or run: npm run db:seed:demo");
+    return;
+  }
+
   const englishOnly = process.argv.includes("--english");
   const workOnly = process.argv.includes("--work");
   const examsOnly = process.argv.includes("--exams");
@@ -870,15 +877,14 @@ async function main() {
 
   const memberCount = await prisma.user.count({ where: { role: "MEMBER" } });
 
-  if (!fresh && memberCount > 0) {
-    console.log(
-      "Demo data already present. Run: npm run db:seed:demo  (or node prisma/seed.mjs --fresh). Top up English: node prisma/seed.mjs --english",
-    );
-    return;
-  }
-
-  if (!fresh && memberCount === 0) {
-    console.log("Database ready (admin only). Add members in Users, or run: npm run db:seed:demo");
+  if (!fresh) {
+    if (memberCount > 0) {
+      console.log(
+        "Data already in database. Demo reset: npm run db:seed:demo. English only: node prisma/seed.mjs --english",
+      );
+    } else {
+      console.log("Database ready (admin only). Add members in Users, or run: npm run db:seed:demo");
+    }
     return;
   }
 

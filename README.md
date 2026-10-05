@@ -6,7 +6,7 @@ Local company app for users, work, and study.
 
 ```bash
 npm install
-npm run setup          # create DB + admin only (first time)
+npm run db:empty       # create empty DB + admin only (first time / prod reset)
 npm run db:seed:demo   # reset demo data (keeps admin, loads test users & content)
 npm run dev
 ```

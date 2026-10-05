@@ -41,7 +41,7 @@ cd ~/Desktop/Morgan
 cp .env.example .env   # set SESSION_SECRET to a long random string
 npm install
 npm run db:generate
-npm run setup          # db push + admin user only (no demo members/tasks)
+npm run db:empty       # first deploy: wipe DB files + schema + admin only (no demo data)
 npm run build
 npm run start
 ```
@@ -57,17 +57,18 @@ You will see **dev/demo data** in production if:
 - You copied the whole project folder from your PC **including** `prisma/morgan.db` and/or `uploads/`, or
 - You ran `npm run db:seed:demo` on the server.
 
-**Start production with a clean database** (stop the app first):
+**Start production with a clean database** (stop the app first, then **git pull** so you have `db:empty`):
 
 ```bash
 cd ~/Desktop/Morgan
-rm -f prisma/morgan.db prisma/morgan.db-journal
-# optional: remove dev-uploaded files
-rm -rf uploads/*
-npm run setup
+git pull
+rm -rf uploads/*       # optional — dev avatars/videos
+npm run db:empty         # removes prisma/morgan.db AND any stray morgan.db in project root
 npm run build
 npm run start
 ```
+
+You should see: `Empty database ready: admin / admin123 only`. If you still see alex/david/demo work, the server is using an old copy of the code — run `git log -1` and confirm you pulled the latest commit.
 
 Log in as `admin` / `admin123`, change the password, then create your real members in **Users**. Use `npm run db:seed:demo` only on a **local** machine for testing.
 
