@@ -38,7 +38,7 @@ If you see a warning about `/home/.../Desktop/package-lock.json`, either:
 
 ```bash
 cd ~/Desktop/Morgan
-cp .env.example .env   # set SESSION_SECRET to a long random string
+cp .env.example .env   # or let `npm run db:empty` create it — set SESSION_SECRET either way
 npm install
 npm run db:generate
 npm run db:empty       # first deploy: wipe DB files + schema + admin only (no demo data)

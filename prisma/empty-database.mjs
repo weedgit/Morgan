@@ -1,9 +1,9 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { ensureProjectEnv, root } from "./load-env.mjs";
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+ensureProjectEnv();
 
 /** SQLite paths that must all be removed so prod does not keep an old dev copy. */
 const dbFiles = [
@@ -24,6 +24,7 @@ for (const file of dbFiles) {
   }
 }
 
-execSync("npx prisma db push", { cwd: root, stdio: "inherit" });
-execSync("node prisma/seed.mjs --admin-only", { cwd: root, stdio: "inherit" });
+const env = { ...process.env };
+execSync("npx prisma db push", { cwd: root, stdio: "inherit", env });
+execSync("node prisma/seed.mjs --admin-only", { cwd: root, stdio: "inherit", env });
 console.log("\nEmpty database ready: admin / admin123 only. No demo members or tasks.");
