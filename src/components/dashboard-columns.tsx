@@ -5,7 +5,7 @@ import {
   createMemberRequest,
   replyToMemberRequest,
 } from "@/app/(app)/dashboard-actions";
-import { Avatar, Badge, Card, EmptyState, cn } from "@/components/ui";
+import { Avatar, Badge, Card, EmptyState } from "@/components/ui";
 import { fileUrl } from "@/lib/constants";
 
 export type DashboardVideo = {
@@ -265,30 +265,5 @@ export function DashboardComments({ comments }: { comments: DashboardFeedItem[] 
         </ActionForm>
       </div>
     </Card>
-  );
-}
-
-/** Requests (private) and comments (team) side by side. */
-const rightColumnShell =
-  "grid h-[min(42rem,calc(100dvh-8rem))] w-full min-h-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:h-[min(44rem,calc(100dvh-8rem))] xl:h-[calc(100dvh-8rem)]";
-
-export function DashboardRightColumn({
-  requests,
-  comments,
-  admin,
-}: {
-  requests: DashboardRequestItem[];
-  comments: DashboardFeedItem[];
-  admin: boolean;
-}) {
-  return (
-    <div className={cn(rightColumnShell)}>
-      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-        <DashboardMemberRequests requests={requests} admin={admin} />
-      </div>
-      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-        <DashboardComments comments={comments} />
-      </div>
-    </div>
   );
 }

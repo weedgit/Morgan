@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser, type CurrentUser } from "@/lib/auth";
@@ -26,8 +25,6 @@ import {
   workPageHref,
 } from "@/lib/work";
 import { buildRollupMap, resolvedMonthPercent, resolvedWeekPercent } from "@/lib/task-progress";
-import { WorkMemberTabBar } from "./work-member-tabs";
-import { WorkMonthFilter } from "./work-month-filter";
 import { Avatar, Card, EmptyState, TableIndexCell, TableIndexHeader, Tabs } from "@/components/ui";
 import { DailyTable, DailyWeekBoard, TaskTable, type PlanEditContext, type TaskTableRow } from "./components";
 import { dailyPlanHintsByDay, dailyPlanHintsForDay } from "@/lib/daily-plan-helpers";
@@ -221,22 +218,6 @@ export default async function WorkPage({
     averageDailyPlanSpendHours(effectiveMemberId, weekKey, weekEnd, start, end),
   ]);
 
-  const memberTabItems = admin
-    ? members.map((member) => ({
-        id: member.id,
-        href: href({ date, memberId: member.id, week }),
-        name: member.name,
-        avatar: member.avatar,
-      }))
-    : [
-        {
-          id: user.id,
-          href: href({ date, memberId: user.id, week }),
-          name: user.name,
-          avatar: user.avatar,
-        },
-      ];
-
   const weekTabs = weeks.map((wk, i) => {
     const pct = weekPercent(wk);
     return {
@@ -278,18 +259,7 @@ export default async function WorkPage({
       : { prefill: null, copy: null };
 
   return (
-    <div className="-mx-6 -mt-2 bg-slate-100 px-6 pt-4 pb-8">
-      <div className="mb-6 space-y-3 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm">
-        <WorkMemberTabBar tabs={memberTabItems} activeMemberId={effectiveMemberId} />
-        {admin ? (
-          <div className="flex justify-end border-t border-slate-100 pt-3">
-            <Suspense fallback={null}>
-              <WorkMonthFilter month={month} />
-            </Suspense>
-          </div>
-        ) : null}
-      </div>
-
+    <>
       <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <Card className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border-slate-200 shadow-sm" bodyClassName="flex min-h-0 flex-1 flex-col p-0">
           <PlanSectionHeader
@@ -380,7 +350,7 @@ export default async function WorkPage({
         />
         <WeekDaysPlanView {...viewProps} embedded />
       </Card>
-    </div>
+    </>
   );
 }
 

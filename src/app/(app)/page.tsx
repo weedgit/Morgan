@@ -6,13 +6,17 @@ import { prisma } from "@/lib/db";
 import { visibleTaskWhere } from "@/lib/work";
 import { DashboardMembersDailyPlan } from "@/components/dashboard-daily-plan";
 import {
+  DashboardComments,
+  DashboardMemberRequests,
   DashboardRecentVideos,
-  DashboardRightColumn,
   type DashboardFeedItem,
   type DashboardRequestItem,
   type DashboardVideo,
 } from "@/components/dashboard-columns";
-import { Avatar, Card, EmptyState, StatusBadge, VisibilityBadge } from "@/components/ui";
+import { Avatar, Card, EmptyState, StatusBadge, VisibilityBadge, cn } from "@/components/ui";
+
+/** Fixed-height column so the feed scrolls inside while the compose box stays visible. */
+const sidePanel = "flex h-[32rem] min-h-0 min-w-0 flex-col xl:sticky xl:top-28 xl:h-[calc(100dvh-8rem)]";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -110,13 +114,16 @@ export default async function DashboardPage() {
   );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] xl:grid-rows-[auto_auto]">
-      <div className="order-2 xl:order-1 xl:row-span-2">
+    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,16rem)_minmax(0,16rem)]">
+      <div className="order-2 min-w-0 xl:order-1">
         <DashboardRecentVideos videos={videos} />
       </div>
-      <div className="order-1 min-w-0 xl:order-2">{main}</div>
-      <div className="order-3 min-h-0 w-full min-w-0 xl:order-3 xl:col-start-2">
-        <DashboardRightColumn requests={requests} comments={comments} admin={admin} />
+      <div className="order-1 min-w-0 md:col-span-2 xl:order-2 xl:col-span-1">{main}</div>
+      <div className={cn(sidePanel, "order-3")}>
+        <DashboardMemberRequests requests={requests} admin={admin} />
+      </div>
+      <div className={cn(sidePanel, "order-4")}>
+        <DashboardComments comments={comments} />
       </div>
     </div>
   );
