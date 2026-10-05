@@ -110,12 +110,12 @@ export default async function DashboardPage() {
   );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(0,17rem)]">
-      <div className="order-2 xl:order-1">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] xl:grid-rows-[auto_auto]">
+      <div className="order-2 xl:order-1 xl:row-span-2">
         <DashboardRecentVideos videos={videos} />
       </div>
       <div className="order-1 min-w-0 xl:order-2">{main}</div>
-      <div className="order-3 min-h-0 w-full self-start xl:sticky xl:top-28">
+      <div className="order-3 min-h-0 w-full min-w-0 xl:order-3 xl:col-start-2">
         <DashboardRightColumn requests={requests} comments={comments} admin={admin} />
       </div>
     </div>

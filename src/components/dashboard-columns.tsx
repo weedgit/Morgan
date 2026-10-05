@@ -268,9 +268,9 @@ export function DashboardComments({ comments }: { comments: DashboardFeedItem[] 
   );
 }
 
-/** Viewport-tall sidebar: requests get more room so history and compose stay readable. */
+/** Requests (private) and comments (team) side by side. */
 const rightColumnShell =
-  "grid h-[min(42rem,calc(100dvh-8rem))] w-full min-h-0 grid-rows-[minmax(0,54%)_minmax(0,46%)] gap-3 sm:h-[min(44rem,calc(100dvh-8rem))] xl:h-[calc(100dvh-8rem)]";
+  "grid h-[min(42rem,calc(100dvh-8rem))] w-full min-h-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:h-[min(44rem,calc(100dvh-8rem))] xl:h-[calc(100dvh-8rem)]";
 
 export function DashboardRightColumn({
   requests,
@@ -283,10 +283,10 @@ export function DashboardRightColumn({
 }) {
   return (
     <div className={cn(rightColumnShell)}>
-      <div className="min-h-0 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
         <DashboardMemberRequests requests={requests} admin={admin} />
       </div>
-      <div className="min-h-0 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
         <DashboardComments comments={comments} />
       </div>
     </div>
