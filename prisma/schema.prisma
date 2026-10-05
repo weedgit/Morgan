@@ -112,8 +112,6 @@ model DailyTask {
   status      String   @default("TODO")
   progress    Int      @default(0)
   spentHours  Float    @default(0)
-  timeFrom    String?
-  timeTo      String?
   commStatus  String   @default("NONE")
   commNote    String?
   visitStatus String   @default("NONE")

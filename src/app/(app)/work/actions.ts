@@ -15,8 +15,6 @@ import {
 import { prisma } from "@/lib/db";
 import { canSeeTask, workPageHref } from "@/lib/work";
 import { resolveTaskProgress } from "@/lib/task-progress";
-import { compareDailyDateTime, parseDailyRangeFromForm } from "@/lib/daily-datetime";
-
 function num(v: FormDataEntryValue | null): number {
   const n = parseFloat(String(v ?? ""));
   return isFinite(n) ? n : 0;
@@ -24,22 +22,6 @@ function num(v: FormDataEntryValue | null): number {
 
 function progressFromForm(status: string, v: FormDataEntryValue | null) {
   return resolveTaskProgress(status, num(v));
-}
-
-function parseDailyTimeRange(formData: FormData) {
-  const from = parseDailyRangeFromForm(formData, "timeFrom");
-  if ("error" in from) return from;
-  const to = parseDailyRangeFromForm(formData, "timeTo");
-  if ("error" in to) return to;
-  const timeFrom = from.value;
-  const timeTo = to.value;
-  if ((timeFrom && !timeTo) || (!timeFrom && timeTo)) {
-    return { error: "Enter both start and end date/time, or leave both empty." } as const;
-  }
-  if (timeFrom && timeTo && compareDailyDateTime(timeFrom, timeTo) >= 0) {
-    return { error: "End must be after start." } as const;
-  }
-  return { timeFrom, timeTo } as const;
 }
 
 async function parseTaskForm(formData: FormData) {
@@ -229,10 +211,6 @@ async function parseDailyForm(formData: FormData, userId: number) {
   const date = String(formData.get("date") || "");
   const title = String(formData.get("title") || "").trim();
   const status = oneOf(TASK_STATUSES, formData.get("status"), "TODO");
-  const range = parseDailyTimeRange(formData);
-  if ("error" in range) return { error: range.error } as const;
-  const { timeFrom, timeTo } = range;
-
   if (!isValidDateStr(date)) return { error: "Choose a valid date." } as const;
   if (!title) return { error: "Title is required." } as const;
 
@@ -250,8 +228,6 @@ async function parseDailyForm(formData: FormData, userId: number) {
       status,
       progress: progressResult.progress,
       spentHours: Math.max(0, num(formData.get("spentHours"))),
-      timeFrom,
-      timeTo,
       taskId,
     },
   } as const;
@@ -291,17 +267,12 @@ export async function updateDaily(dailyId: number, formData: FormData) {
       const status = oneOf(TASK_STATUSES, formData.get("status"), daily.status);
       const progressResult = progressFromForm(status, formData.get("progress"));
       if ("error" in progressResult) return { error: progressResult.error };
-      const range = parseDailyTimeRange(formData);
-      if ("error" in range) return { error: range.error };
-      const { timeFrom, timeTo } = range;
       await prisma.dailyTask.update({
         where: { id: dailyId },
         data: {
           status,
           progress: progressResult.progress,
           spentHours: Math.max(0, num(formData.get("spentHours"))),
-          timeFrom,
-          timeTo,
         },
       });
     }

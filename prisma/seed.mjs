@@ -355,7 +355,6 @@ async function seedWork(users, admin) {
         const salt = u.id + date.length + i + j;
         const progress = date === today ? [0, 20, 40, 60][salt % 4] : agedProgress(date < addDays(today, -7) ? 2 : 1, salt);
         const status = statusForProgress(progress, salt);
-        const startHour = 8 + ((u.id + j) % 4);
         const hours = Math.round((1.25 + (j % 3) * 0.75 + (u.id % 3) * 0.25) * 4) / 4;
         spent += hours;
         progressSum += progress;
@@ -368,8 +367,6 @@ async function seedWork(users, admin) {
           status,
           progress,
           spentHours: hours,
-          timeFrom: `${pad(startHour)}:${j % 2 ? "30" : "00"}`,
-          timeTo: `${pad(startHour + 2)}:${j % 2 ? "15" : "00"}`,
           commStatus: j === 0 ? "DONE" : j === 1 ? "PLANNED" : "NONE",
           commNote: j === 0 ? "Client call" : null,
           visitStatus: j === 0 && (u.id + dayIndex) % 7 === 0 ? "DONE" : "NONE",

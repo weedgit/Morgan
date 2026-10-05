@@ -7,8 +7,6 @@ export type DailyRow = {
   status: string;
   progress: number;
   spentHours: number;
-  timeFrom: string | null;
-  timeTo: string | null;
   commStatus: string;
   commNote: string | null;
   visitStatus: string;

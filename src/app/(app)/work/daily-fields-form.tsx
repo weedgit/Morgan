@@ -2,7 +2,6 @@
 
 import { TASK_STATUSES } from "@/lib/constants";
 import { Field } from "@/components/ui";
-import { DailyDateTimeRangeFields } from "./daily-datetime-fields";
 
 export type DailyFieldValues = {
   date: string;
@@ -11,8 +10,6 @@ export type DailyFieldValues = {
   status?: string;
   progress?: number;
   spentHours?: number;
-  timeFrom?: string | null;
-  timeTo?: string | null;
   taskId?: number | null;
 };
 
@@ -101,20 +98,6 @@ export function DailyFieldsForm({
             <input name="spentHours" type="number" min="0" step="0.25" className="input" defaultValue={values.spentHours ?? 0} />
           )}
         </Field>
-      </div>
-
-      <div className="sm:col-span-2">
-        <DailyDateTimeRangeFields
-          planDate={values.date}
-          timeFrom={values.timeFrom}
-          timeTo={values.timeTo}
-          closed={closed}
-        />
-        {!closed ? (
-          <p className="mt-1.5 text-xs text-slate-500">
-            Plan date is when you record the work. Start and end can be on an earlier day (24-hour clock, e.g. 09:00–23:30).
-          </p>
-        ) : null}
       </div>
     </div>
   );

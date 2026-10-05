@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { formatHours } from "@/lib/constants";
-import { formatDailyRange } from "@/lib/daily-datetime";
 import { dayLabel } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { workPageHref } from "@/lib/work";
@@ -54,8 +53,6 @@ export async function DashboardMembersDailyPlan({ today }: { today: string }) {
       status: true,
       progress: true,
       spentHours: true,
-      timeFrom: true,
-      timeTo: true,
       task: { select: { visibility: true } },
     },
   });
@@ -121,7 +118,7 @@ export async function DashboardMembersDailyPlan({ today }: { today: string }) {
                 )}
                 {d ? (
                   <td>
-                    <TaskCard task={d} planDate={today} />
+                    <TaskCard task={d} />
                   </td>
                 ) : (
                   <td className="text-sm text-slate-400">No daily To Dos</td>
@@ -154,7 +151,6 @@ export async function DashboardMembersDailyPlan({ today }: { today: string }) {
 
 function TaskCard({
   task,
-  planDate,
 }: {
   task: {
     id: number;
@@ -163,16 +159,11 @@ function TaskCard({
     status: string;
     progress: number;
     spentHours: number;
-    timeFrom: string | null;
-    timeTo: string | null;
     task: { visibility: string } | null;
   };
-  planDate: string;
 }) {
   const description = task.description?.trim();
   const tone = task.task?.visibility === "FUND" ? TASK_KIND.FUND : TASK_KIND.COMMON;
-
-  const time = formatDailyRange(task.timeFrom, task.timeTo, planDate);
 
   return (
     <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
@@ -185,14 +176,7 @@ function TaskCard({
         </Link>
         {description && <p className="min-w-0 truncate text-xs text-slate-500">{description}</p>}
       </div>
-      <div className="grid grid-cols-[9.25rem_1px_4.75rem_1px_10.75rem] items-center">
-        <MetaField label="Time">
-          <span className="inline-flex items-center gap-1.5 text-xs tabular-nums whitespace-nowrap text-slate-600">
-            <ClockIcon />
-            {time}
-          </span>
-        </MetaField>
-        <CardDivider />
+      <div className="grid grid-cols-[4.75rem_1px_10.75rem] items-center">
         <MetaField label="Spend">
           <span className="text-sm tabular-nums whitespace-nowrap text-slate-700">{formatHours(task.spentHours)}</span>
         </MetaField>
@@ -226,15 +210,6 @@ function PlanStatus({ status, progress }: { status: string; progress: number }) 
       {label}
       {status === "IN_PROCESS" ? ` · ${progress}%` : ""}
     </span>
-  );
-}
-
-function ClockIcon() {
-  return (
-    <svg className="size-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <circle cx="12" cy="12" r="8" />
-      <path strokeLinecap="round" d="M12 8v4.5l3 2" />
-    </svg>
   );
 }
 
