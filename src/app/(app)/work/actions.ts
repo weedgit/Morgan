@@ -15,6 +15,12 @@ import {
 import { prisma } from "@/lib/db";
 import { canSeeTask, workPageHref } from "@/lib/work";
 import { resolveTaskProgress } from "@/lib/task-progress";
+
+function revalidateWork() {
+  revalidatePath("/work");
+  revalidatePath("/work", "layout");
+}
+
 function num(v: FormDataEntryValue | null): number {
   const n = parseFloat(String(v ?? ""));
   return isFinite(n) ? n : 0;
@@ -106,11 +112,12 @@ export async function createTask(formData: FormData) {
         : { ...parsed.data, createdById: me.id },
   });
 
-  revalidatePath("/work");
+  revalidateWork();
+  const redirectTo = workUrl(task.periodType, task.periodKey);
   if (formData.get("modal") === "1") {
     return { ok: "To Do created." };
   }
-  redirect(workUrl(task.periodType, task.periodKey));
+  return { ok: "To Do created.", redirectTo };
 }
 
 export async function updateTask(taskId: number, formData: FormData) {
@@ -233,6 +240,78 @@ async function parseDailyForm(formData: FormData, userId: number) {
   } as const;
 }
 
+async function lastPriorDailyTasks(userId: number, beforeDate: string) {
+  const anchor = await prisma.dailyTask.findFirst({
+    where: { userId, date: { lt: beforeDate } },
+    orderBy: { date: "desc" },
+    select: { date: true },
+  });
+  if (!anchor) return { sourceDate: null as string | null, tasks: [] as { title: string; description: string | null }[] };
+  const tasks = await prisma.dailyTask.findMany({
+    where: { userId, date: anchor.date },
+    orderBy: { createdAt: "asc" },
+    select: { title: true, description: true },
+  });
+  return { sourceDate: anchor.date, tasks };
+}
+
+/** Explicit copy only — adds To Dos from the most recent earlier day that had a plan. */
+export async function copyDailyTodosFromLastPlanDay(formData: FormData) {
+  const targetDate = String(formData.get("date") || "");
+  if (!isValidDateStr(targetDate)) return { error: "Choose a valid date." } as const;
+
+  const owner = await resolveDailyOwnerId(formData);
+  if ("error" in owner) return { error: owner.error } as const;
+
+  const me = await requireUser();
+  if (!isAdmin(me) && isPastPlanPeriod("DAY", targetDate)) {
+    return { error: "You cannot add daily To Dos for a past day." } as const;
+  }
+
+  const { sourceDate, tasks } = await lastPriorDailyTasks(owner.userId, targetDate);
+  if (!sourceDate || tasks.length === 0) {
+    return { error: "There is no earlier daily plan to copy." } as const;
+  }
+
+  const existing = await prisma.dailyTask.findMany({
+    where: { userId: owner.userId, date: targetDate },
+    select: { title: true },
+  });
+  const existingTitles = new Set(existing.map((t) => t.title.trim().toLowerCase()));
+
+  const toCreate = tasks.filter((t) => !existingTitles.has(t.title.trim().toLowerCase()));
+  if (toCreate.length === 0) {
+    return { ok: "Every To Do from that day is already on this date." } as const;
+  }
+
+  await prisma.$transaction(
+    toCreate.map((t) =>
+      prisma.dailyTask.create({
+        data: {
+          userId: owner.userId,
+          date: targetDate,
+          title: t.title,
+          description: t.description,
+          status: "TODO",
+          progress: 0,
+          spentHours: 0,
+          taskId: null,
+        },
+      }),
+    ),
+  );
+
+  revalidateWork();
+  const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
+  if (formData.get("modal") === "1") {
+    return { ok: `Copied ${toCreate.length} To Do(s) from ${sourceDate}.` } as const;
+  }
+  return {
+    ok: `Copied ${toCreate.length} To Do(s) from ${sourceDate}.`,
+    redirectTo: workPageHref({ date: targetDate, memberId: memberParam }),
+  } as const;
+}
+
 export async function createDaily(formData: FormData) {
   const owner = await resolveDailyOwnerId(formData);
   if ("error" in owner) return { error: owner.error };
@@ -243,12 +322,13 @@ export async function createDaily(formData: FormData) {
     return { error: "You cannot add a daily To Do for a past day." };
   }
   await prisma.dailyTask.create({ data: parsed.data });
-  revalidatePath("/work");
+  revalidateWork();
   const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
+  const redirectTo = workPageHref({ date: parsed.data.date, memberId: memberParam });
   if (formData.get("modal") === "1") {
     return { ok: "Daily To Do created." };
   }
-  redirect(workPageHref({ date: parsed.data.date, memberId: memberParam }));
+  return { ok: "Daily To Do created.", redirectTo };
 }
 
 export async function updateDaily(dailyId: number, formData: FormData) {

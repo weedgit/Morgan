@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { useRouter } from "next/navigation";
 import { isPastPlanPeriod, periodLabel } from "@/lib/dates";
 import { ActionForm, ConfirmButton } from "@/components/forms";
 import { Modal } from "@/components/modal";
@@ -30,7 +29,6 @@ export function EditPlanModal({
   serverToday: string;
   canDelete: boolean;
 }) {
-  const router = useRouter();
   const formId = useId();
   const memberMode = !admin;
   const periodDate = task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey;
@@ -45,10 +43,8 @@ export function EditPlanModal({
         id={formId}
         action={updateTask.bind(null, task.id)}
         className="space-y-4"
-        onSuccess={() => {
-          onClose();
-          router.refresh();
-        }}
+        refreshOnSuccess
+        onSuccess={() => onClose()}
       >
         {contentLocked && !closed ? (
           <p className="text-sm text-slate-500">Title and description stay as entered. You can update progress for this period.</p>

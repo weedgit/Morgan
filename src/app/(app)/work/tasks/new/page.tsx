@@ -28,7 +28,7 @@ export default async function NewTaskPage({
         description={periodType === "MONTH" ? "Create a monthly plan for a member." : "Create your week plan."}
       />
       <Card className="max-w-3xl">
-        <ActionForm action={createTask} className="space-y-4">
+        <ActionForm action={createTask} className="space-y-4" refreshOnSuccess>
           <TaskFields members={members} memberMode={user.role !== "ADMIN"} values={{ periodType, periodDate }} />
           <div className="flex gap-2 pt-2">
             <button type="submit" className="btn btn-primary">Create To Do</button>

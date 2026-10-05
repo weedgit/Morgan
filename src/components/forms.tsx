@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { Alert } from "./ui";
 import { useToast } from "./toast";
 
-export type ActionState = { error?: string; ok?: string } | void | null;
+export type ActionState = { error?: string; ok?: string; redirectTo?: string } | void | null;
 
 export function ActionForm({
   action,
@@ -12,6 +13,7 @@ export function ActionForm({
   className,
   id,
   resetOnSuccess = false,
+  refreshOnSuccess = false,
   onSuccess,
 }: {
   action: (formData: FormData) => Promise<ActionState>;
@@ -19,12 +21,15 @@ export function ActionForm({
   className?: string;
   id?: string;
   resetOnSuccess?: boolean;
-  onSuccess?: (result: { ok?: string }) => void;
+  /** Refetch the current route after a successful action (use on modals over server-rendered lists). */
+  refreshOnSuccess?: boolean;
+  onSuccess?: (result: { ok?: string; redirectTo?: string }, formData: FormData) => void;
 }) {
   const [state, setState] = useState<{ error?: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const toast = useToast();
+  const router = useRouter();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,17 +37,17 @@ export function ActionForm({
     const fd = new FormData(e.currentTarget, submitter);
     startTransition(async () => {
       const result = await action(fd);
-      if (result?.ok) {
-        toast.success(result.ok);
-        onSuccess?.(result);
-        if (resetOnSuccess) formRef.current?.reset();
-        setState(null);
-      } else if (result?.error) {
+      if (result?.error) {
         toast.error(result.error);
         setState(result);
-      } else {
-        setState(result ?? null);
+        return;
       }
+      if (result?.ok) toast.success(result.ok);
+      onSuccess?.(result ?? {}, fd);
+      if (resetOnSuccess) formRef.current?.reset();
+      setState(null);
+      if (result?.redirectTo) router.push(result.redirectTo);
+      else if (refreshOnSuccess) router.refresh();
     });
   }
 

@@ -3,6 +3,8 @@ import { addDays, parseDate } from "@/lib/dates";
 import { averageTaskProgress } from "@/lib/task-progress";
 import { DailyDayPercentInline } from "./work-daily-day-percent";
 import { DailyTaskCard } from "./work-edit-daily-modal";
+import type { DailyPlanDayHints } from "@/lib/daily-plan-helpers";
+import { CopyLastDailyPlanButton } from "./work-copy-daily-plan-button";
 import { NewDailyModalButton } from "./work-daily-modal";
 import type { DailyRow } from "./daily-plan-types";
 import { Badge, EmptyState, StatusBadge, TableIndexCell, TableIndexHeader } from "@/components/ui";
@@ -29,6 +31,7 @@ export function DailyWeekBoard({
   items,
   logs,
   memberIds,
+  dayHints,
   canEditDayProgress = false,
   canEditDaily = false,
   adminEdit = false,
@@ -40,6 +43,7 @@ export function DailyWeekBoard({
   items: DailyRow[];
   logs: { userId: number; date: string; progress: number; totalHours: number }[];
   memberIds: number[];
+  dayHints?: Record<string, DailyPlanDayHints>;
   canEditDayProgress?: boolean;
   canEditDaily?: boolean;
   adminEdit?: boolean;
@@ -66,6 +70,8 @@ export function DailyWeekBoard({
                 : 0
               : null;
           const d = parseDate(day);
+          const hints = dayHints?.[day];
+          const canAdd = inMonth && canEditDaily && singleMemberId != null && (adminEdit || day >= today);
 
           return (
             <div
@@ -107,37 +113,58 @@ export function DailyWeekBoard({
                 {!inMonth || mine.length === 0 ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 py-4 text-center">
                     <p className="text-xs text-slate-400">No daily To Dos</p>
-                    {inMonth && canEditDaily && singleMemberId != null && (adminEdit || day >= today) ? (
-                      <NewDailyModalButton
-                        date={day}
-                        memberId={singleMemberId}
-                        label="+ Add To Do"
-                        lockDate
-                        buttonClassName="text-xs font-semibold text-brand hover:underline"
-                      />
+                    {canAdd ? (
+                      <div className="flex flex-col items-center gap-1.5">
+                        <CopyLastDailyPlanButton
+                          date={day}
+                          memberId={singleMemberId}
+                          copy={hints?.copy ?? null}
+                          compact
+                          className="text-[11px] font-medium text-slate-600 underline-offset-2 hover:text-brand hover:underline disabled:opacity-50"
+                        />
+                        <NewDailyModalButton
+                          date={day}
+                          memberId={singleMemberId}
+                          serverPrefill={hints?.prefill ?? null}
+                          label="+ Add To Do"
+                          lockDate
+                          buttonClassName="text-xs font-semibold text-brand hover:underline"
+                        />
+                      </div>
                     ) : null}
                   </div>
                 ) : (
-                  mine.map((item) => (
-                    <DailyTaskCard
-                      key={item.id}
-                      item={item}
-                      canEditDaily={canEditDaily}
-                      mode={
-                        !canEditDaily
-                          ? null
-                          : adminEdit
-                            ? "full"
-                            : day < today
-                              ? "closed"
-                              : day === today
-                                ? "progress"
-                                : "full"
-                      }
-                      adminEdit={adminEdit}
-                      serverToday={serverToday}
-                    />
-                  ))
+                  <>
+                    {mine.map((item) => (
+                      <DailyTaskCard
+                        key={item.id}
+                        item={item}
+                        canEditDaily={canEditDaily}
+                        mode={
+                          !canEditDaily
+                            ? null
+                            : adminEdit
+                              ? "full"
+                              : day < today
+                                ? "closed"
+                                : day === today
+                                  ? "progress"
+                                  : "full"
+                        }
+                        adminEdit={adminEdit}
+                        serverToday={serverToday}
+                      />
+                    ))}
+                    {canAdd && hints?.copy ? (
+                      <CopyLastDailyPlanButton
+                        date={day}
+                        memberId={singleMemberId}
+                        copy={hints.copy}
+                        compact
+                        className="mt-1 text-[10px] font-medium text-slate-500 underline-offset-2 hover:text-brand hover:underline"
+                      />
+                    ) : null}
+                  </>
                 )}
               </div>
             </div>

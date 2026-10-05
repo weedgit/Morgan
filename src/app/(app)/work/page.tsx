@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { formatHours } from "@/lib/constants";
 import {
@@ -25,10 +25,12 @@ import {
   workPageHref,
 } from "@/lib/work";
 import { buildRollupMap, resolvedMonthPercent, resolvedWeekPercent } from "@/lib/task-progress";
-import { AutoSubmitMonth } from "@/components/forms";
+import { WorkMemberTabBar } from "./work-member-tabs";
+import { WorkMonthFilter } from "./work-month-filter";
 import { Avatar, Card, EmptyState, TableIndexCell, TableIndexHeader, Tabs } from "@/components/ui";
 import { DailyTable, DailyWeekBoard, TaskTable, type PlanEditContext, type TaskTableRow } from "./components";
-import { NewDailyModalButton } from "./work-daily-modal";
+import { dailyPlanHintsByDay, dailyPlanHintsForDay } from "@/lib/daily-plan-helpers";
+import { WorkDailyPlanActions } from "./work-daily-plan-actions";
 import { WorkPlanPercentField } from "./work-plan-percent-field";
 import { NewTaskModalButton } from "./work-task-modal";
 
@@ -39,17 +41,6 @@ type PageQuery = {
   memberId: number | null;
   week: number;
 };
-
-function MemberTabLabel({ name, avatar, label }: { name: string; avatar: string | null; label?: string }) {
-  return (
-    <span className="pointer-events-none inline-flex items-center gap-1.5">
-      <span aria-hidden="true" className="inline-flex">
-        <Avatar name={name} avatar={avatar} size={20} alt="" />
-      </span>
-      {label ?? name}
-    </span>
-  );
-}
 
 function PlanSectionHeader({
   title,
@@ -163,27 +154,13 @@ export default async function WorkPage({
   const week = resolveWorkWeekIndex(sp.w, month, date);
   const weekKey = weeks[week - 1] ?? weekKeyOf(date);
 
-  let effectiveMemberId: number;
-  if (admin) {
-    const requested = Number(sp.member || 0) || null;
-    const valid =
-      requested != null && members.some((m) => m.id === requested) ? requested : (members[0]?.id ?? null);
-    if (valid == null) {
-      effectiveMemberId = user.id;
-    } else if (requested !== valid) {
-      redirect(
-        workPageHref({
-          date,
-          memberId: valid,
-          week,
-        }),
-      );
-    } else {
-      effectiveMemberId = valid;
-    }
-  } else {
-    effectiveMemberId = user.id;
-  }
+  const effectiveMemberId = admin
+    ? (() => {
+        const n = Number(sp.member || "");
+        if (Number.isFinite(n) && members.some((m) => m.id === n)) return n;
+        return members[0]?.id ?? user.id;
+      })()
+    : user.id;
 
   const query: PageQuery = { date, memberId: effectiveMemberId, week };
 
@@ -233,17 +210,19 @@ export default async function WorkPage({
     averageDailyPlanSpendHours(effectiveMemberId, weekKey, weekEnd, start, end),
   ]);
 
-  const memberTabs = admin
+  const memberTabItems = admin
     ? members.map((member) => ({
+        id: member.id,
         href: href({ date, memberId: member.id, week }),
-        label: <MemberTabLabel name={member.name} avatar={member.avatar} />,
-        active: effectiveMemberId === member.id,
+        name: member.name,
+        avatar: member.avatar,
       }))
     : [
         {
+          id: user.id,
           href: href({ date, memberId: user.id, week }),
-          label: <MemberTabLabel name={user.name} avatar={user.avatar} label="My work" />,
-          active: true,
+          name: user.name,
+          avatar: user.avatar,
         },
       ];
 
@@ -275,23 +254,31 @@ export default async function WorkPage({
     ? (members.find((m) => m.id === effectiveMemberId)?.name ?? "Member")
     : user.name;
 
+  const dailyHeaderHints =
+    canEditDailyPlan && effectiveMemberId
+      ? dailyPlanHintsForDay(
+          date,
+          await prisma.dailyTask.findMany({
+            where: { userId: effectiveMemberId, date: { lt: date } },
+            select: { date: true, title: true, description: true, createdAt: true },
+            orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+          }),
+        )
+      : { prefill: null, copy: null };
+
   return (
     <div className="-mx-6 -mt-2 bg-slate-100 px-6 pt-4 pb-8">
-      <div className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 shadow-sm">
-        <Tabs
-          variant="boxed"
-          items={memberTabs}
-          actions={
-            <form method="get" className="flex items-center gap-2">
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                <span className="font-medium text-slate-700">Month</span>
-                <AutoSubmitMonth name="month" defaultValue={month} className="input w-auto min-w-[9.5rem] py-1.5 text-sm" />
-              </label>
-              <input type="hidden" name="member" value={effectiveMemberId} />
-              <input type="hidden" name="w" value={week} />
-            </form>
-          }
-        />
+      <div className="mb-6 space-y-3 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-sm">
+        <Suspense fallback={<div className="h-11 rounded-lg border border-slate-300 bg-slate-50" aria-hidden />}>
+          <WorkMemberTabBar tabs={memberTabItems} />
+        </Suspense>
+        {admin ? (
+          <div className="flex justify-end border-t border-slate-100 pt-3">
+            <Suspense fallback={null}>
+              <WorkMonthFilter month={month} />
+            </Suspense>
+          </div>
+        ) : null}
       </div>
 
       <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
@@ -373,7 +360,12 @@ export default async function WorkPage({
           subtitle="Plan and track your daily tasks, time and spend."
           controls={
             canEditDailyPlan && (admin || date >= todayStr()) ? (
-              <NewDailyModalButton date={date} memberId={admin ? effectiveMemberId : undefined} />
+              <WorkDailyPlanActions
+                date={date}
+                memberId={admin ? effectiveMemberId : undefined}
+                copy={dailyHeaderHints.copy}
+                serverPrefill={dailyHeaderHints.prefill}
+              />
             ) : null
           }
         />
@@ -768,7 +760,8 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
     return <EmptyState>No days in this week fall within {monthLabel(month)}.</EmptyState>;
   }
 
-  const [items, logs] = await Promise.all([
+  const weekEnd = addDays(weekKey, 6);
+  const [items, logs, priorPlanTasks] = await Promise.all([
     prisma.dailyTask.findMany({
       where: { userId: { in: ids }, date: { in: weekDays } },
       include: {
@@ -777,7 +770,17 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
       orderBy: [{ date: "asc" }, { createdAt: "asc" }],
     }),
     prisma.dailyWorkLog.findMany({ where: { userId: { in: ids }, date: { in: weekDays } } }),
+    ids.length === 1
+      ? prisma.dailyTask.findMany({
+          where: { userId: ids[0], date: { lt: weekEnd } },
+          select: { date: true, title: true, description: true, createdAt: true },
+          orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+        })
+      : Promise.resolve([]),
   ]);
+
+  const dayHints =
+    ids.length === 1 ? dailyPlanHintsByDay(daysInMonth, priorPlanTasks) : undefined;
 
   const canEdit = user.role === "ADMIN" || memberId === user.id;
 
@@ -789,6 +792,7 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
       items={items}
       logs={logs}
       memberIds={ids}
+      dayHints={dayHints}
       canEditDayProgress={canEdit}
       canEditDaily={canEdit}
       adminEdit={user.role === "ADMIN"}

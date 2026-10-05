@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatHours } from "@/lib/constants";
 import { canMemberPlanPeriod } from "@/lib/dates";
@@ -42,7 +41,6 @@ export function EditDailyModal({
   admin?: boolean;
   serverToday: string;
 }) {
-  const router = useRouter();
   const formId = useId();
   const closed = mode === "closed";
   const progressOnly = mode === "progress";
@@ -60,10 +58,8 @@ export function EditDailyModal({
         id={formId}
         action={updateDaily.bind(null, item.id)}
         className="space-y-6"
-        onSuccess={() => {
-          onClose();
-          router.refresh();
-        }}
+        refreshOnSuccess
+        onSuccess={() => onClose()}
       >
         <input type="hidden" name="modal" value="1" />
         {progressOnly ? (
