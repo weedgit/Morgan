@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 type Kind = "words" | "sentences";
@@ -27,7 +27,7 @@ async function sentenceExists(text: string) {
 }
 
 export async function addEnglishItem(kind: Kind, formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireUser();
   const text = String(formData.get("text") || "").trim();
   const meaning = String(formData.get("meaning") || "").trim();
   if (!text || !meaning) return { error: "Both fields are required." };
@@ -45,7 +45,7 @@ export async function addEnglishItem(kind: Kind, formData: FormData) {
 }
 
 export async function bulkAddEnglish(kind: Kind, formData: FormData) {
-  const user = await requireAdmin();
+  const user = await requireUser();
   const lines = String(formData.get("bulk") || "")
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -113,7 +113,7 @@ export async function bulkAddEnglish(kind: Kind, formData: FormData) {
 }
 
 export async function updateEnglishItem(kind: Kind, id: number, formData: FormData) {
-  await requireAdmin();
+  await requireUser();
   const text = String(formData.get("text") || "").trim();
   const meaning = String(formData.get("meaning") || "").trim();
   if (!text || !meaning) return { error: "Both fields are required." };
@@ -124,14 +124,14 @@ export async function updateEnglishItem(kind: Kind, id: number, formData: FormDa
 }
 
 export async function deleteEnglishItem(kind: Kind, id: number) {
-  await requireAdmin();
+  await requireUser();
   if (kind === "words") await prisma.word.delete({ where: { id } }).catch(() => {});
   else await prisma.sentence.delete({ where: { id } }).catch(() => {});
   revalidatePath("/study/english");
 }
 
 export async function deleteEnglishItems(kind: Kind, ids: number[]) {
-  await requireAdmin();
+  await requireUser();
   const unique = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
   if (unique.length === 0) return { error: "No items selected." };
   if (kind === "words") await prisma.word.deleteMany({ where: { id: { in: unique } } });

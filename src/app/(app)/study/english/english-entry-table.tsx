@@ -113,7 +113,3 @@ export function EnglishEntryTableAdmin(props: Props) {
   const selection = useEnglishStudySelection();
   return <EnglishTableBody {...props} admin selection={selection} />;
 }
-
-export function EnglishEntryTableMember(props: Props) {
-  return <EnglishTableBody {...props} admin={false} />;
-}

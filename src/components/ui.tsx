@@ -275,26 +275,32 @@ export function Tabs({
 }) {
   if (variant === "boxed" && !center) {
     return (
-      <div className="flex min-w-0 items-center justify-between gap-4 py-3">
-        <div className="flex min-w-0 flex-1 overflow-x-auto rounded-lg border border-slate-300">
-          {items.map((t, i) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              aria-current={t.active ? "page" : undefined}
-              className={cn(
-                "inline-flex min-w-[7.25rem] flex-1 items-center justify-center gap-2 px-5 py-2 text-sm transition",
-                i > 0 && "border-l border-slate-300",
-                t.active
-                  ? "bg-red-50 font-semibold text-brand shadow-[inset_0_-2px_0_0_var(--color-brand)]"
-                  : "bg-slate-100 font-medium text-slate-500 hover:bg-white hover:text-slate-800",
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
+      <div className="flex min-w-0 flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0 flex-1 overflow-x-auto rounded-lg border border-slate-300">
+          <div className="flex w-max min-w-full">
+            {items.map((t, i) => (
+              <Link
+                key={`${i}-${t.href}`}
+                href={t.href}
+                aria-current={t.active ? "page" : undefined}
+                className={cn(
+                  "relative inline-flex min-w-[7.25rem] shrink-0 items-center justify-center gap-2 px-5 py-2 text-sm transition",
+                  i > 0 && "border-l border-slate-300",
+                  t.active
+                    ? "z-[1] bg-red-50 font-semibold text-brand shadow-[inset_0_-2px_0_0_var(--color-brand)]"
+                    : "bg-slate-100 font-medium text-slate-500 hover:bg-white hover:text-slate-800",
+                )}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </div>
         </div>
-        {actions ? <div className="flex min-w-0 shrink flex-nowrap items-center justify-end gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="flex min-w-0 shrink-0 flex-nowrap items-center justify-end gap-2 sm:max-w-[min(100%,20rem)]">
+            {actions}
+          </div>
+        ) : null}
       </div>
     );
   }

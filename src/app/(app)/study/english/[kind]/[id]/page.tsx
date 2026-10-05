@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ActionForm } from "@/components/forms";
 import { Card, Field, PageHeader } from "@/components/ui";
 import { updateEnglishItem } from "../../actions";
 
 export default async function EditEnglishPage({ params }: { params: Promise<{ kind: string; id: string }> }) {
-  await requireAdmin();
+  await requireUser();
   const { kind: rawKind, id } = await params;
   const kind = rawKind === "sentences" ? "sentences" : rawKind === "words" ? "words" : null;
   if (!kind) notFound();

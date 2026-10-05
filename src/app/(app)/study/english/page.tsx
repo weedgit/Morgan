@@ -3,7 +3,7 @@ import { isValidDateStr } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { getActiveUsers } from "@/lib/work";
 import { Card, Tabs } from "@/components/ui";
-import { EnglishEntryTableAdmin, EnglishEntryTableMember } from "./english-entry-table";
+import { EnglishEntryTableAdmin } from "./english-entry-table";
 import { EnglishListFilters } from "./english-list-filters";
 import { EnglishPagination } from "./english-pagination";
 import { englishPageHref, sentenceListWhere, wordListWhere } from "./english-query";
@@ -92,7 +92,7 @@ export default async function EnglishPage({
     },
   ];
 
-  const tabActions = admin ? <EnglishToolbarActions kind={kind} /> : undefined;
+  const tabActions = <EnglishToolbarActions kind={kind} />;
 
   const tablePagination = (
     <EnglishPagination
@@ -121,24 +121,15 @@ export default async function EnglishPage({
   const tableProps = { rows, indexOffset: skip, kind };
   const tableCard = (
     <Card bodyClassName="p-0">
-      {admin ? <EnglishEntryTableAdmin {...tableProps} /> : <EnglishEntryTableMember {...tableProps} />}
+      <EnglishEntryTableAdmin {...tableProps} />
       {tablePagination}
     </Card>
   );
 
-  if (admin) {
-    return (
-      <EnglishStudyProvider kind={kind} rows={rows}>
-        <Tabs items={tabItems} center={filters} actions={tabActions} />
-        {tableCard}
-      </EnglishStudyProvider>
-    );
-  }
-
   return (
-    <>
-      <Tabs items={tabItems} center={filters} />
+    <EnglishStudyProvider kind={kind} rows={rows}>
+      <Tabs items={tabItems} center={filters} actions={tabActions} />
       {tableCard}
-    </>
+    </EnglishStudyProvider>
   );
 }

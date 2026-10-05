@@ -42,7 +42,7 @@ type PageQuery = {
 
 function MemberTabLabel({ name, avatar, label }: { name: string; avatar: string | null; label?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="pointer-events-none inline-flex items-center gap-1.5">
       <span aria-hidden="true" className="inline-flex">
         <Avatar name={name} avatar={avatar} size={20} alt="" />
       </span>
