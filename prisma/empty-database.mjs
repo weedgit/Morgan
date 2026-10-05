@@ -25,6 +25,6 @@ for (const file of dbFiles) {
 }
 
 const env = { ...process.env };
-execSync("npx prisma db push", { cwd: root, stdio: "inherit", env });
+execSync("node scripts/prisma-cli.mjs db push", { cwd: root, stdio: "inherit", env });
 execSync("node prisma/seed.mjs --admin-only", { cwd: root, stdio: "inherit", env });
 console.log("\nEmpty database ready: admin / admin123 only. No demo members or tasks.");

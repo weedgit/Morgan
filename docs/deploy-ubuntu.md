@@ -17,6 +17,16 @@ npm run dev
 
 Do **not** copy `node_modules` from another machine. Clone or copy the source, then run `npm install` on the VM.
 
+If you see `prisma: Permission denied` during `npm install`, the `node_modules` folder was copied or has bad file permissions. Fix:
+
+```bash
+cd ~/Desktop/Morgan
+rm -rf node_modules
+npm install
+```
+
+This project runs Prisma via `node scripts/prisma-cli.mjs` so installs work even when `node_modules/.bin/prisma` is not executable.
+
 If it still fails:
 
 ```bash
