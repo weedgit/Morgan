@@ -2,12 +2,12 @@ import { requireUser } from "@/lib/auth";
 import { isValidDateStr } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { getActiveUsers } from "@/lib/work";
-import { Card, Tabs } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { EnglishEntryTableAdmin } from "./english-entry-table";
 import { EnglishListFilters } from "./english-list-filters";
 import { EnglishPagination } from "./english-pagination";
 import { englishPageHref, sentenceListWhere, wordListWhere } from "./english-query";
-import { EnglishStudyProvider, EnglishToolbarActions } from "./english-study-context";
+import { EnglishStudyProvider } from "./english-study-context";
 
 const PAGE_SIZE = 100;
 
@@ -92,8 +92,6 @@ export default async function EnglishPage({
     },
   ];
 
-  const tabActions = <EnglishToolbarActions kind={kind} />;
-
   const tablePagination = (
     <EnglishPagination
       page={page}
@@ -127,8 +125,7 @@ export default async function EnglishPage({
   );
 
   return (
-    <EnglishStudyProvider kind={kind} rows={rows}>
-      <Tabs items={tabItems} center={filters} actions={tabActions} />
+    <EnglishStudyProvider kind={kind} rows={rows} tabItems={tabItems} filters={filters}>
       {tableCard}
     </EnglishStudyProvider>
   );

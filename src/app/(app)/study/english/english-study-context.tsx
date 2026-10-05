@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ActionForm } from "@/components/forms";
-import { Field } from "@/components/ui";
+import { cn, Field } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { addEnglishItem, bulkAddEnglish, deleteEnglishItems, updateEnglishItem } from "./actions";
 
@@ -103,6 +104,37 @@ function EnglishSelectAllOnPage() {
   );
 }
 
+type TabItem = { href: string; label: ReactNode; active: boolean };
+
+function EnglishStudyTabBar({ items, filters, kind }: { items: TabItem[]; filters: ReactNode; kind: Kind }) {
+  return (
+    <div className="mb-2 space-y-3 border-b border-slate-200 pb-3">
+      <div className="flex gap-1 overflow-x-auto">
+        {items.map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            className={cn(
+              "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition",
+              t.active
+                ? "border-brand text-brand"
+                : "border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-800",
+            )}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 justify-center overflow-x-auto">{filters}</div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <EnglishToolbarActions kind={kind} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function EnglishToolbarActions({ kind }: { kind: Kind }) {
   const { tryEdit, tryDelete, openAdd, openBulk } = useEnglishStudy();
   const { item } = labels(kind);
@@ -128,10 +160,14 @@ export function EnglishToolbarActions({ kind }: { kind: Kind }) {
 export function EnglishStudyProvider({
   kind,
   rows,
+  tabItems,
+  filters,
   children,
 }: {
   kind: Kind;
   rows: EnglishRow[];
+  tabItems: TabItem[];
+  filters: ReactNode;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -211,6 +247,7 @@ export function EnglishStudyProvider({
 
   return (
     <EnglishStudyContext.Provider value={ctx}>
+      <EnglishStudyTabBar items={tabItems} filters={filters} kind={kind} />
       {children}
 
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title={addTitle} description={addDescription}>
