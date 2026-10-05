@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node server.mjs",
-    "build": "next build",
+    "build": "node scripts/run-cli.mjs next build",
     "prestart": "npm run build",
     "start": "node server.mjs --prod",
     "setup": "node scripts/prisma-cli.mjs db push && node prisma/seed.mjs --admin-only",
@@ -19,7 +19,7 @@
     "db:seed:dashboard": "node prisma/seed.mjs --dashboard",
     "db:seed:work": "node prisma/seed.mjs --work",
     "db:seed:exams": "node prisma/seed.mjs --exams",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node scripts/run-cli.mjs tsc --noEmit"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs --admin-only"

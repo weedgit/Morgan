@@ -25,7 +25,7 @@ rm -rf node_modules
 npm install
 ```
 
-This project runs Prisma via `node scripts/prisma-cli.mjs` so installs work even when `node_modules/.bin/prisma` is not executable.
+This project runs Prisma and Next via `node scripts/run-cli.mjs` so builds work even when `node_modules/.bin/*` is not executable (common after copying the folder from Windows).
 
 If it still fails:
 
