@@ -1,9 +1,14 @@
 "use client";
 
-import { EmptyState } from "@/components/ui";
+import { Avatar, EmptyState } from "@/components/ui";
 import { useEnglishStudySelection } from "./english-study-context";
 
-type Row = { id: number; text: string; meaning: string };
+type Row = {
+  id: number;
+  text: string;
+  meaning: string;
+  author: { name: string; avatar: string | null };
+};
 
 const ROWS_PER_BLOCK = 20;
 
@@ -77,6 +82,12 @@ function EnglishTableBody({
                         <p className="font-medium leading-snug text-slate-900">{row.text}</p>
                         <p className="text-sm leading-snug text-slate-500" lang="ko">{row.meaning}</p>
                       </div>
+                      <Avatar
+                        name={row.author.name}
+                        avatar={row.author.avatar}
+                        size={22}
+                        alt={row.author.name}
+                      />
                       {admin && selection && (
                         <input
                           type="checkbox"

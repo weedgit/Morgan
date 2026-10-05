@@ -36,8 +36,24 @@ export default async function EnglishPage({
       ? await Promise.all([
           prisma.word.count({ where: wordListWhere(entryFilters, activeSearch) }),
           prisma.word
-            .findMany({ where: wordListWhere(entryFilters, activeSearch), orderBy: { id: "asc" }, skip, take: PAGE_SIZE })
-            .then((r) => r.map((w) => ({ id: w.id, text: w.word, meaning: w.meaning }))),
+            .findMany({
+              where: wordListWhere(entryFilters, activeSearch),
+              orderBy: { id: "asc" },
+              skip,
+              take: PAGE_SIZE,
+              include: { createdBy: { select: { name: true, avatar: true } } },
+            })
+            .then((r) =>
+              r.map((w) => ({
+                id: w.id,
+                text: w.word,
+                meaning: w.meaning,
+                author: {
+                  name: w.createdBy?.name ?? "Member",
+                  avatar: w.createdBy?.avatar ?? null,
+                },
+              })),
+            ),
         ])
       : await Promise.all([
           prisma.sentence.count({ where: sentenceListWhere(entryFilters, activeSearch) }),
@@ -47,10 +63,19 @@ export default async function EnglishPage({
               orderBy: { id: "asc" },
               skip,
               take: PAGE_SIZE,
+              include: { createdBy: { select: { name: true, avatar: true } } },
             })
             .then((r) =>
-            r.map((s) => ({ id: s.id, text: s.sentence, meaning: s.translation })),
-          ),
+              r.map((s) => ({
+                id: s.id,
+                text: s.sentence,
+                meaning: s.translation,
+                author: {
+                  name: s.createdBy?.name ?? "Member",
+                  avatar: s.createdBy?.avatar ?? null,
+                },
+              })),
+            ),
         ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 

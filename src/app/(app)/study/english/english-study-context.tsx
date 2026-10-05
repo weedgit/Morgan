@@ -7,7 +7,12 @@ import { Field } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { addEnglishItem, bulkAddEnglish, deleteEnglishItems, updateEnglishItem } from "./actions";
 
-export type EnglishRow = { id: number; text: string; meaning: string };
+export type EnglishRow = {
+  id: number;
+  text: string;
+  meaning: string;
+  author: { name: string; avatar: string | null };
+};
 
 type Kind = "words" | "sentences";
 
