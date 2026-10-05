@@ -36,12 +36,14 @@ export function WorkShell({
   const currentId = urlMemberId(members, searchParams.get("member"));
 
   useEffect(() => {
-    if (!isPending) setPendingId(null);
-  }, [isPending, currentId]);
+    if (pendingId != null && currentId === pendingId) setPendingId(null);
+  }, [currentId, pendingId]);
 
   if (pathname !== "/work") return <>{children}</>;
 
   const activeId = pendingId ?? currentId;
+  const switching =
+    isPending || (pendingId != null && pendingId !== currentId);
 
   function hrefFor(memberId: number) {
     const q = new URLSearchParams(searchParams.toString());
@@ -72,6 +74,7 @@ export function WorkShell({
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                     e.preventDefault();
+                    if (m.id === currentId && pendingId == null) return;
                     setPendingId(m.id);
                     startTransition(() => router.push(href, { scroll: false }));
                   }}
@@ -84,12 +87,23 @@ export function WorkShell({
           </nav>
         </div>
         {admin ? (
-          <div className="flex justify-end border-t border-slate-100 pt-3">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <p
+              className={cn("inline-flex items-center gap-2 text-sm text-slate-500", !switching && "invisible")}
+              aria-live="polite"
+              aria-busy={switching}
+            >
+              <span className="size-4 animate-spin rounded-full border-2 border-slate-200 border-t-brand" aria-hidden />
+              Loading {members.find((m) => m.id === activeId)?.name ?? "member"}&apos;s plan…
+            </p>
             <WorkMonthFilter />
           </div>
         ) : null}
       </div>
-      <div className={cn("transition-opacity", isPending && "pointer-events-none opacity-60")} aria-busy={isPending}>
+      <div
+        className={cn("transition-opacity duration-150", switching && "pointer-events-none opacity-80")}
+        aria-busy={switching}
+      >
         {children}
       </div>
     </div>

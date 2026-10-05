@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { formatHours } from "@/lib/constants";
 import {
@@ -159,16 +158,6 @@ export default async function WorkPage({
         return members[0]?.id ?? user.id;
       })()
     : user.id;
-
-  if (admin && members.length > 0) {
-    const raw = sp.member;
-    const n = Number(raw || "");
-    const memberInUrl =
-      raw !== undefined && raw !== "" && Number.isFinite(n) && members.some((m) => m.id === n);
-    if (!memberInUrl) {
-      redirect(workPageHref({ date, memberId: effectiveMemberId, week }));
-    }
-  }
 
   const query: PageQuery = { date, memberId: effectiveMemberId, week };
 
