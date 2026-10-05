@@ -85,7 +85,7 @@ export function EditPlanModal({
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
         {canDelete ? (
           <form action={deleteTask.bind(null, task.id)}>
-            <ConfirmButton message="Delete this plan?" className="btn btn-danger min-w-[6.5rem]">
+            <ConfirmButton message="Delete this plan?" className="btn btn-danger min-w-[6.5rem]" onConfirm={onClose}>
               Delete
             </ConfirmButton>
           </form>

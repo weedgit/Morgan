@@ -93,17 +93,23 @@ export function ConfirmButton({
   message = "Are you sure?",
   children,
   className = "btn btn-ghost btn-sm text-rose-600 hover:bg-rose-50",
+  onConfirm,
 }: {
   message?: string;
   children: ReactNode;
   className?: string;
+  onConfirm?: () => void;
 }) {
   return (
     <button
       type="submit"
       className={className}
       onClick={(e) => {
-        if (!window.confirm(message)) e.preventDefault();
+        if (!window.confirm(message)) {
+          e.preventDefault();
+          return;
+        }
+        if (onConfirm) window.setTimeout(onConfirm, 0);
       }}
     >
       {children}
