@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Avatar, cn } from "@/components/ui";
 import { WorkMonthFilter } from "./work-month-filter";
@@ -14,7 +14,6 @@ function urlMemberId(members: Member[], raw: string | null): number | null {
   return members[0]?.id ?? null;
 }
 
-/** Production layouts can lag `useSearchParams` after `router.push`; the address bar is authoritative. */
 function memberIdFromLocation(members: Member[]): number | null {
   if (typeof window === "undefined") return null;
   return urlMemberId(members, new URLSearchParams(window.location.search).get("member"));
@@ -22,7 +21,8 @@ function memberIdFromLocation(members: Member[]): number | null {
 
 /**
  * Lives in the Work layout so the member tabs stay mounted while the page below re-renders.
- * The last clicked tab always wins: each router.push supersedes the previous navigation.
+ * Do not wrap router.push in startTransition: in production that transition never settles,
+ * so the loading row stays visible and the plan area stays non-interactive.
  */
 export function WorkShell({
   members,
@@ -36,7 +36,6 @@ export function WorkShell({
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
   const [pendingId, setPendingId] = useState<number | null>(null);
 
   const hookMemberId = urlMemberId(members, searchParams.get("member"));
@@ -44,24 +43,36 @@ export function WorkShell({
 
   useEffect(() => {
     setCurrentId(hookMemberId);
+    setPendingId((pending) => (pending === hookMemberId ? null : pending));
   }, [hookMemberId]);
 
   useEffect(() => {
-    if (isPending) return;
-    const fromLocation = memberIdFromLocation(members);
-    if (fromLocation == null) return;
-    setCurrentId(fromLocation);
-    setPendingId((pending) => (pending === fromLocation ? null : pending));
-  }, [isPending, members]);
+    if (pendingId == null) return;
+    let frames = 0;
+    let raf = 0;
+    const tick = () => {
+      const fromLocation = memberIdFromLocation(members);
+      if (fromLocation === pendingId) {
+        setCurrentId(fromLocation);
+        setPendingId(null);
+        return;
+      }
+      frames += 1;
+      if (frames < 600) raf = requestAnimationFrame(tick);
+      else setPendingId(null);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [pendingId, members]);
 
   if (pathname !== "/work") return <>{children}</>;
 
   const activeId = pendingId ?? currentId;
-  const switching =
-    isPending || (pendingId != null && pendingId !== currentId);
+  const switching = pendingId != null && pendingId !== currentId;
 
   function hrefFor(memberId: number) {
-    const q = new URLSearchParams(searchParams.toString());
+    const raw = typeof window !== "undefined" ? window.location.search : searchParams.toString();
+    const q = new URLSearchParams(raw);
     q.set("member", String(memberId));
     return `/work?${q.toString()}`;
   }
@@ -91,7 +102,7 @@ export function WorkShell({
                     e.preventDefault();
                     if (m.id === currentId && pendingId == null) return;
                     setPendingId(m.id);
-                    startTransition(() => router.push(href, { scroll: false }));
+                    router.push(href, { scroll: false });
                   }}
                 >
                   <Avatar name={m.name} avatar={m.avatar} size={20} alt="" />
