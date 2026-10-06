@@ -146,6 +146,33 @@ export function StatusBadge({ status, progress }: { status: string; progress?: n
   );
 }
 
+/** Rubber stamp on a plan card. Success is a check. Fail is an X. Other statuses show nothing. */
+export function PlanResultStamp({ status, compact = false }: { status: string; compact?: boolean }) {
+  if (status !== "COMPLETE" && status !== "FAIL") return null;
+  const fail = status === "FAIL";
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-end pr-2"
+    >
+      <svg
+        viewBox="0 0 64 64"
+        className={cn(compact ? "size-11" : "size-16", "-rotate-12", fail ? "text-rose-600/55" : "text-emerald-600/55")}
+        fill="none"
+      >
+        {fail ? (
+          <>
+            <path d="M12 12 L52 52" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
+            <path d="M52 12 L12 52" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
+          </>
+        ) : (
+          <path d="M12 34 L26 48 L52 16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </span>
+  );
+}
+
 const VISIBILITY_LABEL: Record<string, string> = { COMMON: "Common", FUND: "Fund" };
 const VISIBILITY_TONE: Record<string, "indigo" | "amber" | "slate"> = { COMMON: "indigo", FUND: "amber" };
 

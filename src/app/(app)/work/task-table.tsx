@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { canMemberPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
-import { cn, EmptyState, ProgressBar, StatusBadge, VisibilityBadge } from "@/components/ui";
+import { cn, EmptyState, PlanResultStamp, ProgressBar, StatusBadge, VisibilityBadge } from "@/components/ui";
 import { EditPlanModal } from "./work-edit-plan-modal";
 
 /** Two grid rows × three columns (month / week plan panels). */
@@ -72,8 +72,8 @@ const STATUS_LEFT_BORDER: Record<string, string> = {
 function taskCardSurface(status: string, compact: boolean) {
   return cn(
     compact
-      ? "flex h-full min-h-0 flex-col rounded-lg border border-l-4 border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md"
-      : "flex h-full min-h-0 flex-col rounded-xl border border-l-4 border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md",
+      ? "relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-l-4 border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md"
+      : "relative isolate flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-l-4 border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md",
     STATUS_LEFT_BORDER[status] ?? STATUS_LEFT_BORDER.TODO,
   );
 }
@@ -109,6 +109,7 @@ function TaskCard({
         if (canEdit) setEditOpen(true);
       }}
     >
+      <PlanResultStamp status={task.status} compact={!!compact} />
       <div>
         {canEdit ? (
           <p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900" title={task.title}>

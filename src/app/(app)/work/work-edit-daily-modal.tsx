@@ -7,7 +7,7 @@ import { memberCanReviseCreated } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
 import { ActionForm, ConfirmButton } from "@/components/forms";
 import { Modal } from "@/components/modal";
-import { ProgressBar, StatusBadge, cn } from "@/components/ui";
+import { PlanResultStamp, ProgressBar, StatusBadge, cn } from "@/components/ui";
 import { deleteDaily, updateDaily } from "./actions";
 import type { DailyRow } from "./daily-plan-types";
 import { DailyFieldsForm } from "./daily-fields-form";
@@ -21,7 +21,7 @@ const STATUS_LEFT_BORDER: Record<string, string> = {
 
 function dailyCardSurface(status: string) {
   return cn(
-    "flex min-h-0 flex-col rounded-lg border border-l-4 border-slate-200 bg-white p-2.5 shadow-sm transition hover:shadow-md",
+    "relative isolate flex min-h-0 flex-col overflow-hidden rounded-lg border border-l-4 border-slate-200 bg-white p-2.5 shadow-sm transition hover:shadow-md",
     STATUS_LEFT_BORDER[status] ?? STATUS_LEFT_BORDER.TODO,
   );
 }
@@ -152,6 +152,7 @@ export function DailyTaskCard({
           if (editMode) setOpen(true);
         }}
       >
+        <PlanResultStamp status={item.status} compact />
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1 truncate text-sm font-medium leading-snug text-slate-900" title={item.title}>
             {item.title}
