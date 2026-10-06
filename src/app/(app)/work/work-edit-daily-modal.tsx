@@ -67,7 +67,7 @@ export function EditDailyModal({
           <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
         ) : null}
         {progressOnly ? (
-          <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status and progress.</p>
+          <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status, progress, and spent time.</p>
         ) : null}
         <div>
           <h2 className="mb-3 text-sm font-semibold text-slate-800">Daily work</h2>

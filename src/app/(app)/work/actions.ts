@@ -372,7 +372,11 @@ export async function updateDaily(dailyId: number, formData: FormData) {
       where: { id: dailyId },
       data: contentOpen
         ? { ...parsed.data, userId: daily.userId, date: daily.date }
-        : { status: parsed.data.status, progress: parsed.data.progress },
+        : {
+            status: parsed.data.status,
+            progress: parsed.data.progress,
+            spentHours: parsed.data.spentHours,
+          },
     });
     revalidatePath("/work");
     revalidatePath(`/work/daily/${dailyId}`);
