@@ -29,9 +29,9 @@ export default async function EditDailyPage({ params }: { params: Promise<{ id: 
         title="Edit daily To Do"
         actions={
           canDeleteDaily ? (
-            <form action={deleteDaily.bind(null, daily.id)}>
+            <ActionForm action={deleteDaily.bind(null, daily.id)}>
               <ConfirmButton message="Delete this daily To Do?" className="btn btn-danger">Delete</ConfirmButton>
-            </form>
+            </ActionForm>
           ) : undefined
         }
       />

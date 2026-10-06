@@ -112,9 +112,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           {canDeletePlan && (
             <Card title="Delete To Do">
               <p className="mb-3 text-sm text-slate-500">Linked daily To Dos are kept.</p>
-              <form action={deleteTask.bind(null, task.id)}>
+              <ActionForm action={deleteTask.bind(null, task.id)}>
                 <ConfirmButton message="Delete this To Do?" className="btn btn-danger">Delete To Do</ConfirmButton>
-              </form>
+              </ActionForm>
             </Card>
           )}
         </div>

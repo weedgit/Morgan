@@ -76,11 +76,12 @@ export function EditDailyModal({
       </ActionForm>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
         {canDelete ? (
-          <form action={deleteDaily.bind(null, item.id)}>
-            <ConfirmButton message="Delete this daily plan?" className="btn btn-danger min-w-[6.5rem]" onConfirm={onClose}>
+          <ActionForm action={deleteDaily.bind(null, item.id)} refreshOnSuccess>
+            <input type="hidden" name="modal" value="1" />
+            <ConfirmButton message="Delete this daily plan?" className="btn btn-danger min-w-[6.5rem]">
               Delete
             </ConfirmButton>
-          </form>
+          </ActionForm>
         ) : (
           <span />
         )}

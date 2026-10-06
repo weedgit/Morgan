@@ -173,24 +173,32 @@ export async function updateTask(taskId: number, formData: FormData) {
   return { ok: "To Do saved." };
 }
 
-export async function deleteTask(taskId: number) {
+export async function deleteTask(taskId: number, formData?: FormData) {
   const me = await requireUser();
   const task = await prisma.task.findUnique({ where: { id: taskId } });
-  if (!task) return;
-  if (task.periodType !== "WEEK" && task.periodType !== "MONTH") return;
+  if (!task) return { error: "To Do not found." };
+  if (task.periodType !== "WEEK" && task.periodType !== "MONTH") {
+    return { error: "This plan cannot be deleted." };
+  }
 
   if (!isAdmin(me)) {
     const ownsPlan = task.assigneeId === me.id || task.createdById === me.id;
-    if (!ownsPlan) return;
+    if (!ownsPlan) return { error: "You can only delete your own plans." };
     if (task.periodType === "WEEK") {
       const createdByMember = task.createdById === me.id || (task.createdById == null && task.assigneeId === me.id);
-      if (!createdByMember || !memberCanReviseCreated(task.createdAt)) return;
-    } else if (!canMemberPlanPeriod("MONTH", task.periodKey)) return;
+      if (!createdByMember) return { error: "You can only delete To Dos you created." };
+      if (!memberCanReviseCreated(task.createdAt)) {
+        return { error: "This To Do can only be deleted within 30 hours of creating it." };
+      }
+    } else if (!canMemberPlanPeriod("MONTH", task.periodKey)) {
+      return { error: "This plan is closed. Only an admin can delete it." };
+    }
   }
 
   await prisma.task.delete({ where: { id: taskId } });
   revalidatePath("/work");
-  redirect(workUrl(task.periodType, task.periodKey));
+  if (formData?.get("modal") === "1") return { ok: "To Do deleted." };
+  return { ok: "To Do deleted.", redirectTo: workUrl(task.periodType, task.periodKey) };
 }
 
 export async function updateMyTaskStatus(taskId: number, formData: FormData) {
@@ -384,11 +392,15 @@ export async function updateDaily(dailyId: number, formData: FormData) {
   redirect(workPageHref({ date: parsed.data.date, memberId: memberParam }));
 }
 
-export async function deleteDaily(dailyId: number) {
+export async function deleteDaily(dailyId: number, formData?: FormData) {
   const me = await requireUser();
   const daily = await prisma.dailyTask.findUnique({ where: { id: dailyId } });
-  if (!daily || !canManageDailyTask(me, daily.userId)) return;
-  if (!isAdmin(me) && !memberCanReviseCreated(daily.createdAt)) return;
+  if (!daily || !canManageDailyTask(me, daily.userId)) {
+    return { error: "You can only delete daily To Dos you manage." };
+  }
+  if (!isAdmin(me) && !memberCanReviseCreated(daily.createdAt)) {
+    return { error: "This To Do can only be deleted within 30 hours of creating it." };
+  }
   await prisma.dailyTask.delete({ where: { id: dailyId } });
   const remaining = await prisma.dailyTask.count({
     where: { userId: daily.userId, date: daily.date },
@@ -409,8 +421,9 @@ export async function deleteDaily(dailyId: number) {
     });
   }
   revalidatePath("/work");
+  if (formData?.get("modal") === "1") return { ok: "Daily To Do deleted." };
   const memberParam = isAdmin(me) && daily.userId !== me.id ? daily.userId : undefined;
-  redirect(workPageHref({ date: daily.date, memberId: memberParam }));
+  return { ok: "Daily To Do deleted.", redirectTo: workPageHref({ date: daily.date, memberId: memberParam }) };
 }
 
 export async function saveWorkLog(formData: FormData) {
