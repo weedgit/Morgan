@@ -6,7 +6,6 @@ export const UPLOAD_ROOT = path.join(process.cwd(), "uploads");
 
 export const IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
 export const VIDEO_EXTS = [".mp4", ".webm", ".ogg", ".mov", ".m4v"];
-export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export function newFileName(originalName: string) {

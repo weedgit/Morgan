@@ -7,7 +7,6 @@ import { Alert, Field } from "@/components/ui";
 type Result = { error?: string; id?: number; ids?: number[] } | void | null;
 
 const fieldClass = "input h-9! py-0! text-sm! leading-[34px]!";
-const maxBytes = 500 * 1024 * 1024;
 
 const chevron =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E\")";
@@ -84,12 +83,6 @@ export function ExperienceForm({
     if (files.length === 1 && !titleField) {
       setError("Title is required.");
       return;
-    }
-    for (const file of files) {
-      if (file.size > maxBytes) {
-        setError(`“${file.name}” is larger than 500 MB.`);
-        return;
-      }
     }
 
     const paths: string[] = [];
@@ -171,7 +164,7 @@ export function ExperienceForm({
         </Field>
         <Field
           label="Video files"
-          hint="Select one or more videos. MP4, WEBM, OGG, MOV or M4V, up to 500 MB each. MP4 plays best in browsers."
+          hint="Select one or more videos. MP4, WEBM, OGG, MOV or M4V. MP4 plays best in browsers."
         >
           <div className="flex min-h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-1.5 py-1">
             <label className="btn btn-secondary btn-sm h-7! shrink-0 cursor-pointer px-2.5! py-0!">
