@@ -248,7 +248,7 @@ export default async function WorkPage({
   return (
     <>
       <div className="mb-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-        <Card className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border-slate-200 shadow-sm" bodyClassName="flex min-h-0 flex-1 flex-col p-0">
+        <Card className="flex flex-col overflow-hidden rounded-xl border-slate-200 shadow-sm" bodyClassName="flex flex-col p-0">
           <PlanSectionHeader
             title={`Monthly plan · ${monthLabel(month)}`}
             percent={monthTotalPercent}
@@ -283,7 +283,7 @@ export default async function WorkPage({
           <MonthView {...viewProps} embedded showDailySummary={false} />
         </Card>
 
-        <Card className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border-slate-200 shadow-sm" bodyClassName="flex min-h-0 flex-1 flex-col p-0">
+        <Card className="flex min-w-0 flex-col overflow-hidden rounded-xl border-slate-200 shadow-sm" bodyClassName="flex flex-col p-0">
           <PlanSectionHeader
             title={`Weekly plan · ${weekLabel(weekKey)}`}
             percent={currentWeekPercent}
