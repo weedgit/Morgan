@@ -46,9 +46,7 @@ function memberCreatedWeekTask(task: TaskTableRow, userId: number) {
 
 export function canEditPlanTask(task: TaskTableRow, ctx: PlanEditContext): boolean {
   if (ctx.admin) return true;
-  if (task.periodType === "WEEK") {
-    return memberCreatedWeekTask(task, ctx.userId) && memberCanReviseCreated(task.createdAt, ctx.serverNow);
-  }
+  if (task.periodType === "WEEK") return memberCreatedWeekTask(task, ctx.userId);
   return task.periodType === "MONTH" && ownsPlanTask(task, ctx.userId);
 }
 

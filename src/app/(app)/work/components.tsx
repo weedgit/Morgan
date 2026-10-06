@@ -147,7 +147,7 @@ export function DailyWeekBoard({
                             ? null
                             : adminEdit || memberCanReviseCreated(item.createdAt, serverNow)
                               ? "full"
-                              : null
+                              : "progress"
                         }
                         adminEdit={adminEdit}
                         serverNow={serverNow}

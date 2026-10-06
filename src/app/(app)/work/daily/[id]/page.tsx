@@ -20,9 +20,8 @@ export default async function EditDailyPage({ params }: { params: Promise<{ id: 
     date: daily.date,
     memberId: admin && daily.userId !== user.id ? daily.userId : undefined,
   });
-  const canRevise = admin || memberCanReviseCreated(daily.createdAt);
-  const canDeleteDaily = canRevise;
-  const closed = !canRevise;
+  const contentOpen = admin || memberCanReviseCreated(daily.createdAt);
+  const canDeleteDaily = contentOpen;
 
   return (
     <>
@@ -38,13 +37,16 @@ export default async function EditDailyPage({ params }: { params: Promise<{ id: 
       />
       <Card className="max-w-3xl">
         <ActionForm action={updateDaily.bind(null, daily.id)} className="space-y-6">
-          {closed ? (
-            <p className="text-sm text-slate-600">This To Do is read-only after 24 hours. Only an admin can change it.</p>
+          {!admin && contentOpen ? (
+            <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
           ) : null}
-          <DailyFieldsForm values={daily} lockDate closed={closed} />
+          {!contentOpen ? (
+            <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status and progress.</p>
+          ) : null}
+          <DailyFieldsForm values={daily} lockDate={!admin} progressOnly={!contentOpen} />
 
           <div className="flex gap-2 border-t border-neutral-200 pt-4">
-            {closed ? null : <button type="submit" className="btn btn-primary">Save changes</button>}
+            <button type="submit" className="btn btn-primary">Save changes</button>
             <Link href={backHref} className="btn btn-secondary">Cancel</Link>
           </div>
         </ActionForm>

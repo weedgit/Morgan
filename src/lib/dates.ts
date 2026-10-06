@@ -23,8 +23,9 @@ export function todayStr(): string {
   return toDateStr(new Date());
 }
 
-/** Members may revise a Week or Daily To Do they created until this long after `createdAt`. */
-export const MEMBER_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Members may change a To Do they created until this long after `createdAt`. Status and progress stay editable after that. */
+export const MEMBER_EDIT_WINDOW_HOURS = 30;
+export const MEMBER_EDIT_WINDOW_MS = MEMBER_EDIT_WINDOW_HOURS * 60 * 60 * 1000;
 
 export function memberCanReviseCreated(
   createdAt: Date | string,

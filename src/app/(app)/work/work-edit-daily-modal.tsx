@@ -42,9 +42,10 @@ export function EditDailyModal({
   serverNow: string;
 }) {
   const formId = useId();
-  const closed = mode === "closed" || (!admin && !memberCanReviseCreated(item.createdAt, serverNow));
-  const progressOnly = mode === "progress" && !closed;
-  const canDelete = admin || memberCanReviseCreated(item.createdAt, serverNow);
+  const contentOpen = admin || memberCanReviseCreated(item.createdAt, serverNow);
+  const closed = mode === "closed";
+  const progressOnly = !closed && !contentOpen;
+  const canDelete = contentOpen;
 
   return (
     <Modal
@@ -62,20 +63,15 @@ export function EditDailyModal({
         onSuccess={() => onClose()}
       >
         <input type="hidden" name="modal" value="1" />
-        {!admin && !closed && !progressOnly ? (
-          <p className="text-sm text-slate-500">You can change this To Do for 24 hours after you create it.</p>
+        {!admin && contentOpen ? (
+          <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
         ) : null}
         {progressOnly ? (
-          <p className="text-sm text-slate-500">
-            Title and work note stay as entered. You can update status, progress, and spent time for today.
-          </p>
-        ) : null}
-        {closed ? (
-          <p className="text-sm text-slate-600">This To Do is read-only after 24 hours. Only an admin can change it.</p>
+          <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status and progress.</p>
         ) : null}
         <div>
           <h2 className="mb-3 text-sm font-semibold text-slate-800">Daily work</h2>
-          <DailyFieldsForm values={item} lockDate progressOnly={progressOnly} closed={closed} />
+          <DailyFieldsForm values={item} lockDate={!admin} progressOnly={progressOnly} closed={closed} />
         </div>
       </ActionForm>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">

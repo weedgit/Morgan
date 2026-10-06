@@ -82,7 +82,6 @@ async function parseTaskForm(formData: FormData) {
 }
 
 const CLOSED_PLAN = "This plan is closed. Only an admin can change it.";
-const LOCKED_AFTER_DAY = "This To Do is read-only after 24 hours. Only an admin can change it.";
 
 function workUrl(periodType: string, periodKey: string) {
   const date = periodType === "MONTH" ? `${periodKey}-01` : periodKey;
@@ -139,21 +138,22 @@ export async function updateTask(taskId: number, formData: FormData) {
     if (old.periodType === "WEEK") {
       const createdByMember = old.createdById === me.id || (old.createdById == null && old.assigneeId === me.id);
       if (!createdByMember) return { error: "You can only change To Dos you created." };
-      if (!memberCanReviseCreated(old.createdAt)) return { error: LOCKED_AFTER_DAY };
+      const contentOpen = memberCanReviseCreated(old.createdAt);
       await prisma.task.update({
         where: { id: taskId },
-        data: {
-          title: parsed.data.title,
-          description: parsed.data.description,
-          status: parsed.data.status,
-          progress: parsed.data.progress,
-        },
+        data: contentOpen
+          ? {
+              title: parsed.data.title,
+              description: parsed.data.description,
+              status: parsed.data.status,
+              progress: parsed.data.progress,
+            }
+          : { status: parsed.data.status, progress: parsed.data.progress },
       });
       revalidatePath("/work");
       revalidatePath(`/work/tasks/${taskId}`);
-      return { ok: "To Do saved." };
+      return { ok: contentOpen ? "To Do saved." : "Progress saved." };
     }
-    if (isPastPlanPeriod(old.periodType, old.periodKey)) return { error: CLOSED_PLAN };
     await prisma.task.update({
       where: { id: taskId },
       data: { status: parsed.data.status, progress: parsed.data.progress },
@@ -205,8 +205,6 @@ export async function updateMyTaskStatus(taskId: number, formData: FormData) {
   }
 
   const status = oneOf(TASK_STATUSES, formData.get("status"), "TODO");
-
-  if (!memberCanReviseCreated(task.createdAt)) return { error: LOCKED_AFTER_DAY };
 
   const progressResult = progressFromForm(status, formData.get("progress"));
   if ("error" in progressResult) return { error: progressResult.error };
@@ -359,12 +357,14 @@ export async function updateDaily(dailyId: number, formData: FormData) {
     return { error: "You can only edit daily To Dos you manage." };
   }
   if (!isAdmin(me)) {
-    if (!memberCanReviseCreated(daily.createdAt)) return { error: LOCKED_AFTER_DAY };
     const parsed = await parseDailyForm(formData, daily.userId);
     if ("error" in parsed) return { error: parsed.error };
+    const contentOpen = memberCanReviseCreated(daily.createdAt);
     await prisma.dailyTask.update({
       where: { id: dailyId },
-      data: { ...parsed.data, userId: daily.userId, date: daily.date },
+      data: contentOpen
+        ? { ...parsed.data, userId: daily.userId, date: daily.date }
+        : { status: parsed.data.status, progress: parsed.data.progress },
     });
     revalidatePath("/work");
     revalidatePath(`/work/daily/${dailyId}`);

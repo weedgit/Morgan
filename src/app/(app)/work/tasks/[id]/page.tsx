@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { canMemberPlanPeriod, isPastPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
+import { canMemberPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { canSeeTask, getActiveMembers, workPageHref } from "@/lib/work";
 import { displayTaskProgress } from "@/lib/task-progress";
@@ -31,11 +31,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   });
   const ownsPlan = task.assigneeId === user.id || task.createdById === user.id;
   const createdWeek = task.createdById === user.id || (task.createdById == null && task.assigneeId === user.id);
-  const weekOpen = task.periodType === "WEEK" && createdWeek && memberCanReviseCreated(task.createdAt);
+  const weekContentOpen = task.periodType === "WEEK" && createdWeek && memberCanReviseCreated(task.createdAt);
   const monthOpen = task.periodType === "MONTH" && canMemberPlanPeriod(task.periodType, task.periodKey);
-  const canEditPlan = admin || (ownsPlan && (weekOpen || task.periodType === "MONTH"));
-  const canDeletePlan = admin || (ownsPlan && (weekOpen || monthOpen));
-  const closed = !admin && task.periodType === "MONTH" && isPastPlanPeriod(task.periodType, task.periodKey);
+  const canEditPlan = admin || (task.periodType === "WEEK" ? createdWeek : ownsPlan && task.periodType === "MONTH");
+  const canDeletePlan = admin || (ownsPlan && (weekContentOpen || monthOpen));
+  const contentLocked = !admin && !weekContentOpen;
   const backDate = task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey;
   const backUrl = workPageHref({ date: backDate });
 
@@ -63,9 +63,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   members={await getActiveMembers()}
                   memberMode={!admin}
                   lockPeriod={!admin && task.periodType === "WEEK" ? "WEEK" : undefined}
-                  compactModal={!admin && task.periodType === "WEEK"}
-                  contentLocked={!admin && task.periodType !== "WEEK"}
-                  closed={closed}
+                  compactModal={!admin && (task.periodType === "WEEK" || task.periodType === "MONTH")}
+                  contentLocked={contentLocked}
                   values={{
                     periodType: task.periodType,
                     periodDate: task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey,
@@ -78,12 +77,14 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                     progress: task.progress,
                   }}
                 />
+                {!admin && weekContentOpen ? (
+                  <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
+                ) : null}
+                {!admin && contentLocked ? (
+                  <p className="text-sm text-slate-500">Title and description stay as entered. You can update status and progress.</p>
+                ) : null}
                 <div className="pt-2">
-                  {closed ? (
-                    <p className="text-sm text-slate-600">This plan is closed. Ask an admin if it needs a change.</p>
-                  ) : (
-                    <button type="submit" className="btn btn-primary">Save changes</button>
-                  )}
+                  <button type="submit" className="btn btn-primary">Save changes</button>
                 </div>
               </ActionForm>
             </Card>

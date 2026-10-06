@@ -89,7 +89,7 @@ export function DailyFieldsForm({
           />
         </Field>
         <Field label="Spent time (hours)">
-          {closed ? (
+          {closed || progressOnly ? (
             <>
               <input type="hidden" name="spentHours" value={values.spentHours ?? 0} />
               <div className="input flex items-center bg-slate-50 text-slate-700">{values.spentHours ?? 0}</div>
