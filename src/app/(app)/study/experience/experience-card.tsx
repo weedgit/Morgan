@@ -107,7 +107,7 @@ export function ExperienceCard({ experience: e, onOpen }: ExperienceCardProps) {
           src={fileUrl(e.videoPath)}
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
           aria-hidden
           tabIndex={-1}
         />

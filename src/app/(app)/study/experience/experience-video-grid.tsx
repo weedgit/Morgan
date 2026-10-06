@@ -78,7 +78,7 @@ export function ExperienceVideoGrid({
             controls
             autoPlay
             playsInline
-            preload="auto"
+            preload="metadata"
             className="aspect-video w-full rounded-md bg-black"
             src={fileUrl(playing.videoPath)}
           />
