@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getClientIp, isIpAllowed } from "@/lib/ip";
@@ -23,6 +24,14 @@ export async function login(formData: FormData) {
   if (!user.active) return { error: "This account is disabled." };
 
   await createSession(user.id);
+  const jar = await cookies();
+  jar.set("morgan-alert-greet", "1", {
+    httpOnly: false,
+    sameSite: "lax",
+    secure: false,
+    path: "/",
+    maxAge: 60,
+  });
   redirect("/");
 }
 

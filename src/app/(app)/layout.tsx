@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AlertBell, type AlertListItem } from "@/components/alert-bell";
+import { AlertCorner } from "@/components/alert-corner";
 import { AppNav } from "@/components/app-nav";
 import { BrandBarShapes, BrandMark, BrandTagline } from "@/components/brand-mark";
 import { ProfileMenuLink } from "@/components/profile-modal";
@@ -12,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const admin = user.role === "ADMIN";
+  const greet = (await cookies()).get("morgan-alert-greet")?.value === "1";
   const alerts = await prisma.alert.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
@@ -49,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
 
       <main className="w-full flex-1 px-6 pt-2 pb-8">{children}</main>
+      <AlertCorner initial={alertItems} greet={greet} />
 
       <footer className="border-t border-neutral-200">
         <div className="flex items-center justify-between px-6 py-4 text-xs text-neutral-500">
