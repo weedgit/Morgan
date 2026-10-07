@@ -130,6 +130,7 @@ model DailyWorkLog {
   date       String
   totalHours Float  @default(0)
   progress   Int    @default(0)
+  note       String @default("")
 
   @@unique([userId, date])
 }

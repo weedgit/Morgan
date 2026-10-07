@@ -482,6 +482,30 @@ export async function setDailyDayProgress(formData: FormData) {
   return { ok: true };
 }
 
+export async function saveDailyNote(formData: FormData) {
+  const me = await requireUser();
+  const date = String(formData.get("date") || "");
+  const memberId = Number(formData.get("memberId") || 0) || me.id;
+  const note = String(formData.get("note") || "").trim().slice(0, 4000);
+
+  if (!isValidDateStr(date)) return { error: "Invalid date." };
+  if (memberId !== me.id && !isAdmin(me)) {
+    return { error: "You can only write notes on your own daily plan." };
+  }
+
+  const member = await prisma.user.findUnique({ where: { id: memberId } });
+  if (!member?.active) return { error: "Member not found." };
+
+  await prisma.dailyWorkLog.upsert({
+    where: { userId_date: { userId: memberId, date } },
+    create: { userId: memberId, date, note, totalHours: 0, progress: 0 },
+    update: { note },
+  });
+
+  revalidatePath("/work");
+  return { ok: "Saved." };
+}
+
 const ROLLUP_SCOPES = new Set(["WEEK", "MONTH"]);
 
 export async function setWorkPlanRollup(formData: FormData) {

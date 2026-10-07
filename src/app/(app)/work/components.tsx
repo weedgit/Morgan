@@ -2,6 +2,7 @@ import { formatHours } from "@/lib/constants";
 import { addDays, memberCanReviseCreated, parseDate } from "@/lib/dates";
 import { averageTaskProgress } from "@/lib/task-progress";
 import { DailyDayPercentInline } from "./work-daily-day-percent";
+import { DailyOtherNote } from "./work-daily-note";
 import { DailyTaskCard } from "./work-edit-daily-modal";
 import type { DailyPlanDayHints } from "@/lib/daily-plan-helpers";
 import { CopyLastDailyPlanButton } from "./work-copy-daily-plan-button";
@@ -42,7 +43,7 @@ export function DailyWeekBoard({
   monthStart: string;
   monthEnd: string;
   items: DailyRow[];
-  logs: { userId: number; date: string; progress: number; totalHours: number }[];
+  logs: { userId: number; date: string; progress: number; totalHours: number; note?: string }[];
   memberIds: number[];
   dayHints?: Record<string, DailyPlanDayHints>;
   canEditDayProgress?: boolean;
@@ -166,6 +167,23 @@ export function DailyWeekBoard({
                 )}
               </div>
             </div>
+          );
+        })}
+      </div>
+      <div className="grid min-w-[64rem] grid-cols-7 divide-x divide-neutral-200 border-t border-neutral-200">
+        {days.map((day) => {
+          const inMonth = day >= monthStart && day <= monthEnd;
+          const singleMemberId = memberIds.length === 1 ? memberIds[0] : null;
+          const log =
+            singleMemberId != null ? logs.find((l) => l.userId === singleMemberId && l.date === day) : undefined;
+          return (
+            <DailyOtherNote
+              key={day}
+              date={day}
+              memberId={singleMemberId}
+              note={log?.note ?? ""}
+              canEdit={Boolean(inMonth && canEditDaily && singleMemberId != null)}
+            />
           );
         })}
       </div>
