@@ -5,6 +5,7 @@ import { markAlertRead } from "@/app/(app)/alert-actions";
 import type { AlertListItem } from "@/components/alert-bell";
 
 const GREET_MS = 6000;
+const LEAVE_MS = 2000;
 
 export function AlertCorner({ initial, greet }: { initial: AlertListItem[]; greet: boolean }) {
   const unread = initial.filter((item) => !item.readAt);
@@ -14,12 +15,21 @@ export function AlertCorner({ initial, greet }: { initial: AlertListItem[]; gree
   const holdRef = useRef(greet && count > 0);
   const insideRef = useRef(false);
   const pinnedRef = useRef(false);
+  const closeTimer = useRef<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  function clearCloseTimer() {
+    if (closeTimer.current == null) return;
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  }
 
   useEffect(() => {
     if (!greet) return;
     document.cookie = "morgan-alert-greet=; Max-Age=0; path=/";
   }, [greet]);
+
+  useEffect(() => () => clearCloseTimer(), []);
 
   useEffect(() => {
     if (!holdRef.current) return;
@@ -47,12 +57,18 @@ export function AlertCorner({ initial, greet }: { initial: AlertListItem[]; gree
 
   function show() {
     insideRef.current = true;
+    clearCloseTimer();
     setExpanded(true);
   }
 
   function hide() {
     insideRef.current = false;
-    if (!holdRef.current && !pinnedRef.current) setExpanded(false);
+    if (holdRef.current || pinnedRef.current) return;
+    clearCloseTimer();
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      if (!insideRef.current && !holdRef.current && !pinnedRef.current) setExpanded(false);
+    }, LEAVE_MS);
   }
 
   function pinOpen() {
@@ -81,13 +97,13 @@ export function AlertCorner({ initial, greet }: { initial: AlertListItem[]; gree
       <div
         className={
           expanded
-            ? "flex items-center gap-3 rounded-full border border-rose-100 bg-white py-1.5 pr-1.5 pl-1.5 shadow-[0_8px_24px_rgba(208,18,26,0.14)]"
+            ? "flex items-center gap-3 rounded-full border border-rose-200 bg-white py-1.5 pr-1.5 pl-1.5 shadow-[0_8px_24px_rgba(208,18,26,0.14)]"
             : "flex size-14 items-center justify-center"
         }
       >
         <button
           type="button"
-          className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-rose-50 text-brand shadow-[0_6px_16px_rgba(208,18,26,0.12)] ring-1 ring-rose-100"
+          className="relative flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-rose-300 bg-rose-50 text-brand shadow-[0_6px_16px_rgba(208,18,26,0.12)]"
           aria-label={expanded ? label : `${label}. Show details`}
           aria-expanded={expanded}
           onClick={() => {
