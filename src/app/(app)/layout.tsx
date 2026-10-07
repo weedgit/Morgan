@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AlertBell, type AlertListItem } from "@/components/alert-bell";
-import { AlertCorner } from "@/components/alert-corner";
+import { AlertDock } from "@/components/alert-dock";
+import type { AlertListItem } from "@/components/alert-bell";
 import { AppNav } from "@/components/app-nav";
 import { BrandBarShapes, BrandMark, BrandTagline } from "@/components/brand-mark";
 import { ProfileMenuLink } from "@/components/profile-modal";
@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <BrandTagline />
           </Link>
           <div className="header-account-area">
-            <AlertBell initial={alertItems} />
+            <AlertDock initial={alertItems} greet={greet} />
             <div className="shrink-0 text-sm text-neutral-800">
               <Suspense fallback={<span className="text-neutral-800">{user.name}</span>}>
                 <ProfileMenuLink user={user} />
@@ -52,7 +52,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
 
       <main className="w-full flex-1 px-6 pt-2 pb-8">{children}</main>
-      <AlertCorner initial={alertItems} greet={greet} />
 
       <footer className="border-t border-neutral-200">
         <div className="flex items-center justify-between px-6 py-4 text-xs text-neutral-500">

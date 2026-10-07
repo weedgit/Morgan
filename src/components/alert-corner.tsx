@@ -7,7 +7,15 @@ import type { AlertListItem } from "@/components/alert-bell";
 const GREET_MS = 6000;
 const LEAVE_MS = 2000;
 
-export function AlertCorner({ initial, greet }: { initial: AlertListItem[]; greet: boolean }) {
+export function AlertCorner({
+  initial,
+  greet,
+  reveal = 0,
+}: {
+  initial: AlertListItem[];
+  greet: boolean;
+  reveal?: number;
+}) {
   const unread = initial.filter((item) => !item.readAt);
   const newest = unread[0];
   const count = unread.length;
@@ -39,6 +47,18 @@ export function AlertCorner({ initial, greet }: { initial: AlertListItem[]; gree
     }, GREET_MS);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!reveal) return;
+    clearCloseTimer();
+    holdRef.current = true;
+    setExpanded(true);
+    const timer = window.setTimeout(() => {
+      holdRef.current = false;
+      if (!insideRef.current && !pinnedRef.current) setExpanded(false);
+    }, GREET_MS);
+    return () => window.clearTimeout(timer);
+  }, [reveal]);
 
   useEffect(() => {
     if (!expanded) return;

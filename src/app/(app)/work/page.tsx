@@ -254,7 +254,7 @@ export default async function WorkPage({
           <PlanSectionHeader
             title={`Monthly plan · ${monthLabel(month)}`}
             percent={monthTotalPercent}
-            subtitle="Manage monthly goals and track progress."
+            subtitle={admin ? `${activeMemberName}'s monthly goals` : "Manage monthly goals and track progress."}
             averageSpendHours={monthAverageSpend}
             controls={
               <>
@@ -289,7 +289,7 @@ export default async function WorkPage({
           <PlanSectionHeader
             title={`Weekly plan · ${weekLabel(weekKey)}`}
             percent={currentWeekPercent}
-            subtitle="Track weekly progress and focus areas."
+            subtitle={admin ? `${activeMemberName}'s weekly progress` : "Track weekly progress and focus areas."}
             averageSpendHours={weekAverageSpend}
             controls={
               <>
@@ -325,7 +325,7 @@ export default async function WorkPage({
       <Card className="mb-6 overflow-hidden rounded-xl border-slate-200 shadow-sm" bodyClassName="p-0">
         <PlanSectionHeader
           title={`Daily plan · ${weekLabel(weekKey)}`}
-          subtitle="Plan and track your daily tasks, time and spend."
+          subtitle={admin ? `${activeMemberName}'s daily tasks, time and spend` : "Plan and track your daily tasks, time and spend."}
           controls={
             canEditDailyPlan && (admin || date >= todayStr()) ? (
               <WorkDailyPlanActions

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Avatar, cn } from "@/components/ui";
 import { WorkMonthFilter } from "./work-month-filter";
@@ -33,6 +33,12 @@ export function WorkShell({
   if (pathname !== "/work") return <>{children}</>;
 
   const activeId = urlMemberId(members, searchParams.get("member"));
+  const activeMember = members.find((m) => m.id === activeId) ?? null;
+  const activeRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [activeId]);
 
   function hrefFor(memberId: number) {
     const q = new URLSearchParams(searchParams.toString());
@@ -50,6 +56,7 @@ export function WorkShell({
               return (
                 <a
                   key={m.id}
+                  ref={active ? activeRef : undefined}
                   href={hrefFor(m.id)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
@@ -67,6 +74,9 @@ export function WorkShell({
             })}
           </nav>
         </div>
+        {admin && activeMember ? (
+          <p className="text-sm font-semibold text-slate-900">{activeMember.name}&apos;s plans</p>
+        ) : null}
         {admin ? (
           <div className="flex justify-end border-t border-slate-100 pt-3">
             <WorkMonthFilter />
