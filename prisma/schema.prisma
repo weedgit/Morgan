@@ -76,6 +76,8 @@ model Alert {
   title     String
   body      String
   href      String
+  /** Card this ribbon belongs to, such as `task:12` or `video:4`. */
+  target    String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 

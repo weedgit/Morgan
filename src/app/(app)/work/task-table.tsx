@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { canMemberPlanPeriod, memberCanReviseCreated, periodLabel } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
+import { NewMark } from "@/components/new-mark";
 import { cn, EmptyState, PlanResultStamp, ProgressBar, StatusBadge, VisibilityBadge } from "@/components/ui";
 import { EditPlanModal } from "./work-edit-plan-modal";
 
@@ -22,6 +23,7 @@ export type TaskTableRow = {
   assigneeId: number | null;
   createdById: number | null;
   createdAt: string;
+  fresh?: boolean;
 };
 
 export type PlanEditContext = {
@@ -106,6 +108,7 @@ function TaskCard({
       }}
     >
       <PlanResultStamp status={task.status} compact={!!compact} />
+      {task.fresh ? <NewMark size={compact ? "sm" : "md"} /> : null}
       <div>
         {canEdit ? (
           <p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900" title={task.title}>

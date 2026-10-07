@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { NewMark } from "@/components/new-mark";
 import { Avatar } from "@/components/ui";
 import { fileUrl } from "@/lib/constants";
 
@@ -12,6 +13,7 @@ type ExperienceCardProps = {
     createdAt: string;
     kind: { name: string };
     user: { name: string; avatar: string | null };
+    fresh?: boolean;
   };
   onOpen: () => void;
 };
@@ -111,11 +113,12 @@ export function ExperienceCard({ experience: e, onOpen }: ExperienceCardProps) {
           aria-hidden
           tabIndex={-1}
         />
+        {e.fresh ? <NewMark /> : null}
         <div
           className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/25"
           aria-hidden
         />
-        <span className="absolute left-1.5 top-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-px text-[10px] font-medium text-white backdrop-blur-sm">
+        <span className={`absolute top-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-px text-[10px] font-medium text-white backdrop-blur-sm ${e.fresh ? "left-12" : "left-1.5"}`}>
           {e.kind.name}
         </span>
         <div

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CommentBody } from "@/components/comment-body";
+import { NewMark } from "@/components/new-mark";
 import { CommentComposer, type MentionMember } from "@/components/comment-composer";
 import { ActionForm } from "@/components/forms";
 import { addDays, todayStr, toDateStr } from "@/lib/dates";
@@ -18,6 +19,7 @@ export type DashboardVideo = {
   createdAt: Date;
   kind: { name: string };
   user: { name: string; avatar: string | null };
+  fresh?: boolean;
 };
 
 export type DashboardFeedItem = {
@@ -66,6 +68,7 @@ export function DashboardRecentVideos({ videos }: { videos: DashboardVideo[] }) 
                 className="flex gap-2.5 px-3 py-2.5 hover:bg-slate-50"
               >
                 <div className="relative aspect-video w-[4.5rem] shrink-0 overflow-hidden rounded bg-neutral-900">
+                  {v.fresh ? <NewMark size="sm" /> : null}
                   <video
                     className="h-full w-full object-cover"
                     src={fileUrl(v.videoPath)}
@@ -102,7 +105,15 @@ function commentDayLabel(day: string, today: string) {
   });
 }
 
-function CommentFeedList({ items, viewerId }: { items: DashboardFeedItem[]; viewerId: number }) {
+function CommentFeedList({
+  items,
+  viewerId,
+  fresh,
+}: {
+  items: DashboardFeedItem[];
+  viewerId: number;
+  fresh: Set<string>;
+}) {
   if (items.length === 0) {
     return <EmptyState>No comments yet.</EmptyState>;
   }
@@ -130,10 +141,11 @@ function CommentFeedList({ items, viewerId }: { items: DashboardFeedItem[]; view
               id={`comment-${item.id}`}
               className={
                 mine
-                  ? "rounded-xl border border-brand/20 bg-brand/[0.06] px-3 py-2.5"
-                  : "rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                  ? "relative overflow-hidden rounded-xl border border-brand/20 bg-brand/[0.06] px-3 py-2.5"
+                  : "relative overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-2.5"
               }
             >
+              {fresh.has(`comment:${item.id}`) ? <NewMark size="sm" /> : null}
               <div className="flex items-start gap-2">
                 <Avatar name={item.user.name} avatar={item.user.avatar} size={22} />
                 <div className="min-w-0 flex-1">
@@ -172,11 +184,12 @@ function RequestStatusBadge({ replied }: { replied: boolean }) {
   );
 }
 
-function RequestThread({ request, admin }: { request: DashboardRequestItem; admin: boolean }) {
+function RequestThread({ request, admin, fresh }: { request: DashboardRequestItem; admin: boolean; fresh: boolean }) {
   const replied = Boolean(request.adminReply?.trim());
 
   return (
-    <article className="px-3 py-3">
+    <article className="relative overflow-hidden px-3 py-3">
+      {fresh ? <NewMark size="sm" /> : null}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
           {admin ? <Avatar name={request.user.name} avatar={request.user.avatar} size={24} /> : null}
@@ -219,10 +232,12 @@ function RequestFeedList({
   requests,
   admin,
   emptyLabel,
+  fresh,
 }: {
   requests: DashboardRequestItem[];
   admin: boolean;
   emptyLabel: string;
+  fresh: Set<string>;
 }) {
   if (requests.length === 0) {
     return <EmptyState>{emptyLabel}</EmptyState>;
@@ -231,7 +246,7 @@ function RequestFeedList({
     <ul className="divide-y divide-slate-100">
       {requests.map((r) => (
         <li key={r.id}>
-          <RequestThread request={r} admin={admin} />
+          <RequestThread request={r} admin={admin} fresh={fresh.has(`request:${r.id}`)} />
         </li>
       ))}
     </ul>
@@ -241,9 +256,11 @@ function RequestFeedList({
 export function DashboardMemberRequests({
   requests,
   admin,
+  fresh,
 }: {
   requests: DashboardRequestItem[];
   admin: boolean;
+  fresh: Set<string>;
 }) {
   const unrepliedCount = requests.filter((r) => !r.adminReply).length;
 
@@ -256,7 +273,7 @@ export function DashboardMemberRequests({
       <span id="requests" className="sr-only">Requests</span>
       <div className={panelScroll}>
         {admin ? (
-          <RequestFeedList requests={requests} admin={admin} emptyLabel="No member requests yet." />
+          <RequestFeedList requests={requests} admin={admin} emptyLabel="No member requests yet." fresh={fresh} />
         ) : (
           <>
             {requests.length > 0 ? (
@@ -269,6 +286,7 @@ export function DashboardMemberRequests({
               requests={requests}
               admin={false}
               emptyLabel="No requests yet. Send a private message below."
+              fresh={fresh}
             />
           </>
         )}
@@ -295,15 +313,17 @@ export function DashboardComments({
   comments,
   viewerId,
   members,
+  fresh,
 }: {
   comments: DashboardFeedItem[];
   viewerId: number;
   members: MentionMember[];
+  fresh: Set<string>;
 }) {
   return (
     <Card title="Comments" className={panelCard} bodyClassName={panelBody}>
       <div className={panelScroll}>
-        <CommentFeedList items={comments} viewerId={viewerId} />
+        <CommentFeedList items={comments} viewerId={viewerId} fresh={fresh} />
       </div>
       <div className="shrink-0 border-t border-slate-100 bg-white p-3">
         <ActionForm action={createMemberComment} resetOnSuccess refreshOnSuccess className="space-y-2">

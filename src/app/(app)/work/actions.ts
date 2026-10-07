@@ -121,6 +121,7 @@ export async function createTask(formData: FormData) {
     title: `${me.name} added a ${task.periodType === "MONTH" ? "month" : "week"} To Do`,
     body: task.title,
     href: workPageHref({ date: task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey, memberId: task.assigneeId }),
+    target: `task:${task.id}`,
   });
   if (formData.get("modal") === "1") {
     return { ok: "To Do created." };
@@ -166,6 +167,7 @@ export async function updateTask(taskId: number, formData: FormData) {
           title: `${me.name} changed a week To Do`,
           body: parsed.data.title,
           href: workPageHref({ date: old.periodKey, memberId: old.assigneeId ?? me.id }),
+          target: `task:${taskId}`,
         });
       }
       revalidatePath("/work");
@@ -194,6 +196,7 @@ export async function updateTask(taskId: number, formData: FormData) {
       title: `${me.name} changed a ${old.periodType === "MONTH" ? "month" : "week"} To Do`,
       body: parsed.data.title,
       href: workPageHref({ date, memberId: parsed.data.assigneeId }),
+      target: `task:${taskId}`,
     });
   }
 
@@ -231,6 +234,7 @@ export async function deleteTask(taskId: number, formData?: FormData) {
     title: `${me.name} deleted a ${task.periodType === "MONTH" ? "month" : "week"} To Do`,
     body: task.title,
     href: workPageHref({ date, memberId: task.assigneeId }),
+    target: `task:${task.id}`,
   });
   revalidatePath("/work");
   if (formData?.get("modal") === "1") return { ok: "To Do deleted." };
@@ -347,7 +351,7 @@ export async function copyDailyTodosFromLastPlanDay(formData: FormData) {
     return { ok: "Every To Do from that day is already on this date." } as const;
   }
 
-  await prisma.$transaction(
+  const created = await prisma.$transaction(
     toCreate.map((t) =>
       prisma.dailyTask.create({
         data: {
@@ -360,17 +364,21 @@ export async function copyDailyTodosFromLastPlanDay(formData: FormData) {
           spentHours: 0,
           taskId: null,
         },
+        select: { id: true, title: true },
       }),
     ),
   );
 
   revalidateWork();
-  await notifyPlanChange(me, {
-    memberId: owner.userId,
-    title: `${me.name} copied daily To Dos`,
-    body: `${toCreate.length} To Do(s) onto ${targetDate}`,
-    href: workPageHref({ date: targetDate, memberId: owner.userId }),
-  });
+  for (const row of created) {
+    await notifyPlanChange(me, {
+      memberId: owner.userId,
+      title: `${me.name} added a daily To Do`,
+      body: row.title,
+      href: workPageHref({ date: targetDate, memberId: owner.userId }),
+      target: `daily:${row.id}`,
+    });
+  }
   const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
   if (formData.get("modal") === "1") {
     return { ok: `Copied ${toCreate.length} To Do(s) from ${sourceDate}.` } as const;
@@ -390,12 +398,13 @@ export async function createDaily(formData: FormData) {
   if (!isAdmin(me) && isPastPlanPeriod("DAY", parsed.data.date)) {
     return { error: "You cannot add a daily To Do for a past day." };
   }
-  await prisma.dailyTask.create({ data: parsed.data });
+  const created = await prisma.dailyTask.create({ data: parsed.data });
   await notifyPlanChange(me, {
     memberId: parsed.data.userId,
     title: `${me.name} added a daily To Do`,
     body: parsed.data.title,
     href: workPageHref({ date: parsed.data.date, memberId: parsed.data.userId }),
+    target: `daily:${created.id}`,
   });
   revalidateWork();
   const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
@@ -435,6 +444,7 @@ export async function updateDaily(dailyId: number, formData: FormData) {
         title: `${me.name} changed a daily To Do`,
         body: parsed.data.title,
         href: workPageHref({ date: daily.date, memberId: daily.userId }),
+        target: `daily:${daily.id}`,
       });
     }
     revalidatePath("/work");
@@ -456,6 +466,7 @@ export async function updateDaily(dailyId: number, formData: FormData) {
       title: `${me.name} changed a daily To Do`,
       body: parsed.data.title,
       href: workPageHref({ date: parsed.data.date, memberId: daily.userId }),
+      target: `daily:${daily.id}`,
     });
   }
   revalidatePath("/work");
@@ -482,6 +493,7 @@ export async function deleteDaily(dailyId: number, formData?: FormData) {
     title: `${me.name} deleted a daily To Do`,
     body: daily.title,
     href: workPageHref({ date: daily.date, memberId: daily.userId }),
+    target: `daily:${daily.id}`,
   });
   const remaining = await prisma.dailyTask.count({
     where: { userId: daily.userId, date: daily.date },
@@ -587,6 +599,7 @@ export async function saveDailyNote(formData: FormData) {
       title: `${me.name} updated a daily note`,
       body: note || date,
       href: workPageHref({ date, memberId }),
+      target: `note:${memberId}:${date}`,
     });
   }
 

@@ -13,6 +13,7 @@ export type ExperienceVideoItem = {
   createdAt: string;
   kind: { name: string };
   user: { name: string; avatar: string | null };
+  fresh?: boolean;
 };
 
 export function ExperienceVideoGrid({

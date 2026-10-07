@@ -38,6 +38,7 @@ export function DailyWeekBoard({
   adminEdit = false,
   serverToday,
   serverNow,
+  freshNotes,
 }: {
   weekKey: string;
   monthStart: string;
@@ -51,6 +52,7 @@ export function DailyWeekBoard({
   adminEdit?: boolean;
   serverToday: string;
   serverNow: string;
+  freshNotes?: Set<string>;
 }) {
   const today = serverToday;
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekKey, i));
@@ -183,6 +185,7 @@ export function DailyWeekBoard({
               memberId={singleMemberId}
               note={log?.note ?? ""}
               canEdit={Boolean(inMonth && canEditDaily && singleMemberId != null)}
+              fresh={Boolean(singleMemberId != null && freshNotes?.has(`${singleMemberId}:${day}`))}
             />
           );
         })}

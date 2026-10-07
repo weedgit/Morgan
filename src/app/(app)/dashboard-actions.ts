@@ -13,12 +13,18 @@ export async function createMemberRequest(formData: FormData) {
   if (!body) return { error: "Write your request first." };
   if (body.length > 2000) return { error: "Request is too long." };
 
-  await prisma.memberRequest.create({
+  const request = await prisma.memberRequest.create({
     data: { userId: me.id, body },
   });
   await notifyUsers(
     await adminIds(),
-    { kind: "request", title: `New request from ${me.name}`, body: clip(body), href: "/#requests" },
+    {
+      kind: "request",
+      title: `New request from ${me.name}`,
+      body: clip(body),
+      href: "/#requests",
+      target: `request:${request.id}`,
+    },
     me.id,
   );
   revalidatePath("/");
@@ -47,6 +53,7 @@ export async function createMemberComment(formData: FormData) {
       title: mentioned.length > 0 ? `${me.name} mentioned you` : `${me.name} posted a comment`,
       body: clip(body),
       href: `/#comment-${comment.id}`,
+      target: `comment:${comment.id}`,
     },
     me.id,
   );
@@ -74,7 +81,13 @@ export async function replyToMemberRequest(formData: FormData) {
   });
   await notifyUsers(
     [row.userId],
-    { kind: "reply", title: `${me.name} replied to your request`, body: clip(reply), href: "/#requests" },
+    {
+      kind: "reply",
+      title: `${me.name} replied to your request`,
+      body: clip(reply),
+      href: "/#requests",
+      target: `request:${row.id}`,
+    },
     me.id,
   );
   revalidatePath("/");

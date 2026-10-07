@@ -7,6 +7,7 @@ import { memberCanReviseCreated } from "@/lib/dates";
 import { displayTaskProgress } from "@/lib/task-progress";
 import { ActionForm, ConfirmButton } from "@/components/forms";
 import { Modal } from "@/components/modal";
+import { NewMark } from "@/components/new-mark";
 import { PlanResultStamp, ProgressBar, StatusBadge, cn } from "@/components/ui";
 import { deleteDaily, updateDaily } from "./actions";
 import type { DailyRow } from "./daily-plan-types";
@@ -153,6 +154,7 @@ export function DailyTaskCard({
         }}
       >
         <PlanResultStamp status={item.status} compact />
+        {item.fresh ? <NewMark size="sm" /> : null}
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1 truncate text-sm font-medium leading-snug text-slate-900" title={item.title}>
             {item.title}

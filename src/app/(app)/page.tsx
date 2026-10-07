@@ -2,6 +2,7 @@ import Link from "next/link";
 import { isAdmin, requireUser, type CurrentUser } from "@/lib/auth";
 import { formatHours } from "@/lib/constants";
 import { monthKeyOf, monthLabel, todayStr, weekKeyOf } from "@/lib/dates";
+import { freshTargets } from "@/lib/alerts";
 import { prisma } from "@/lib/db";
 import { visibleTaskWhere } from "@/lib/work";
 import { DashboardMembersDailyPlan } from "@/components/dashboard-daily-plan";
@@ -13,6 +14,7 @@ import {
   type DashboardRequestItem,
   type DashboardVideo,
 } from "@/components/dashboard-columns";
+import { NewMark } from "@/components/new-mark";
 import { Avatar, Card, EmptyState, StatusBadge, VisibilityBadge, cn } from "@/components/ui";
 
 /** Fixed-height column so the feed scrolls inside while the compose box stays visible. */
@@ -45,7 +47,7 @@ export default async function DashboardPage() {
 
   const adminUser = isAdmin(user);
 
-  const [birthdays, recentVideos, memberRequests, memberComments, mentionMembers] = await Promise.all([
+  const [birthdays, recentVideos, memberRequests, memberComments, mentionMembers, fresh] = await Promise.all([
     prisma.user.findMany({
       where: { active: true, birthday: { contains: `-${mk.slice(5)}-` } },
       select: { id: true, name: true, avatar: true, birthday: true },
@@ -73,6 +75,7 @@ export default async function DashboardPage() {
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+    freshTargets(user.id),
   ]);
 
   const videos: DashboardVideo[] = recentVideos.map((v) => ({
@@ -82,6 +85,7 @@ export default async function DashboardPage() {
     createdAt: v.createdAt,
     kind: v.kind,
     user: v.user,
+    fresh: fresh.has(`video:${v.id}`),
   }));
   const admin = adminUser;
   const requests: DashboardRequestItem[] = memberRequests;
@@ -96,7 +100,7 @@ export default async function DashboardPage() {
 
       {user.role !== "ADMIN" && (
         <div className="mb-6">
-          <MemberOverview user={user} today={today} wk={wk} mk={mk} />
+          <MemberOverview user={user} today={today} wk={wk} mk={mk} fresh={fresh} />
         </div>
       )}
 
@@ -127,10 +131,10 @@ export default async function DashboardPage() {
       </div>
       <div className="order-1 min-w-0 md:col-span-2 xl:order-2 xl:col-span-1">{main}</div>
       <div className={cn(sidePanel, "order-3")}>
-        <DashboardMemberRequests requests={requests} admin={admin} />
+        <DashboardMemberRequests requests={requests} admin={admin} fresh={fresh} />
       </div>
       <div className={cn(sidePanel, "order-4")}>
-        <DashboardComments comments={comments} viewerId={user.id} members={mentionMembers} />
+        <DashboardComments comments={comments} viewerId={user.id} members={mentionMembers} fresh={fresh} />
       </div>
     </div>
   );
@@ -141,11 +145,13 @@ async function MemberOverview({
   today,
   wk,
   mk,
+  fresh,
 }: {
   user: CurrentUser;
   today: string;
   wk: string;
   mk: string;
+  fresh: Set<string>;
 }) {
   const [myDaily, tasks, myExamMarks] = await Promise.all([
     prisma.dailyTask.findMany({ where: { userId: user.id, date: today }, orderBy: { createdAt: "asc" } }),
@@ -206,7 +212,8 @@ async function MemberOverview({
           ) : (
             <ul className="divide-y divide-slate-100">
               {myDaily.map((d) => (
-                <li key={d.id}>
+                <li key={d.id} className="relative overflow-hidden">
+                  {fresh.has(`daily:${d.id}`) ? <NewMark size="sm" /> : null}
                   <Link href={`/work/daily/${d.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
                     <span className="text-sm font-medium">{d.title}</span>
                     <span className="flex items-center gap-3">
@@ -230,7 +237,8 @@ async function MemberOverview({
           ) : (
             <ul className="divide-y divide-slate-100">
               {tasks.slice(0, 10).map((t) => (
-                <li key={t.id}>
+                <li key={t.id} className="relative overflow-hidden">
+                  {fresh.has(`task:${t.id}`) ? <NewMark size="sm" /> : null}
                   <Link href={`/work/tasks/${t.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{t.title}</span>

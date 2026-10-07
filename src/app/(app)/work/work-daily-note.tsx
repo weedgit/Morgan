@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useToast } from "@/components/toast";
+import { NewMark } from "@/components/new-mark";
 import { saveDailyNote } from "./actions";
 
 export function DailyOtherNote({
@@ -9,11 +10,13 @@ export function DailyOtherNote({
   memberId,
   note,
   canEdit,
+  fresh = false,
 }: {
   date: string;
   memberId: number | null;
   note: string;
   canEdit: boolean;
+  fresh?: boolean;
 }) {
   const toast = useToast();
   const [pending, setPending] = useState(false);
@@ -28,7 +31,8 @@ export function DailyOtherNote({
   }
 
   return (
-    <div className={`flex min-h-[7.5rem] flex-col gap-1.5 px-2 py-2 ${canEdit ? "bg-white" : "bg-slate-50/80"}`}>
+    <div className={`relative flex min-h-[7.5rem] flex-col gap-1.5 overflow-hidden px-2 py-2 ${canEdit ? "bg-white" : "bg-slate-50/80"}`}>
+      {fresh ? <NewMark size="sm" /> : null}
       <p className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Other</p>
       {canEdit && memberId != null ? (
         <form onSubmit={(event) => void onSubmit(event)} className="flex flex-1 flex-col gap-1.5">

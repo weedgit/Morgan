@@ -54,6 +54,7 @@ export async function createExperience(formData: FormData) {
         title: `${me.name} added a video`,
         body: title,
         href: `/study/experience?play=${exp.id}`,
+        target: `video:${exp.id}`,
       },
       me.id,
     );

@@ -12,5 +12,6 @@ export type DailyRow = {
   visitStatus: string;
   visitNote: string | null;
   createdAt: string;
+  fresh?: boolean;
   user?: { name: string; avatar: string | null };
 };

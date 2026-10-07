@@ -25,6 +25,7 @@ import {
 } from "@/lib/work";
 import { buildRollupMap, resolvedMonthPercent, resolvedWeekPercent } from "@/lib/task-progress";
 import { Avatar, Card, EmptyState, TableIndexCell, TableIndexHeader, Tabs } from "@/components/ui";
+import { freshTargets } from "@/lib/alerts";
 import { DailyTable, DailyWeekBoard, TaskTable, type PlanEditContext, type TaskTableRow } from "./components";
 import { dailyPlanHintsByDay, dailyPlanHintsForDay } from "@/lib/daily-plan-helpers";
 import { WorkDailyPlanActions } from "./work-daily-plan-actions";
@@ -233,6 +234,7 @@ export default async function WorkPage({
     memberId: effectiveMemberId,
     members,
     pageQuery: query,
+    fresh: await freshTargets(user.id),
   };
 
   const memberOptions = members.map((m) => ({ id: m.id, name: m.name }));
@@ -349,6 +351,7 @@ type ViewProps = {
   memberId: number | null;
   members: Member[];
   pageQuery: PageQuery;
+  fresh: Set<string>;
 };
 
 function peopleFor({ user, memberId, members }: ViewProps): Member[] {
@@ -389,7 +392,7 @@ function planEditContext(props: ViewProps): PlanEditContext {
   };
 }
 
-function mapPlanTasks(raw: Awaited<ReturnType<typeof periodTasks>>): TaskTableRow[] {
+function mapPlanTasks(raw: Awaited<ReturnType<typeof periodTasks>>, fresh: Set<string>): TaskTableRow[] {
   return raw.map((t) => ({
     id: t.id,
     title: t.title,
@@ -405,6 +408,7 @@ function mapPlanTasks(raw: Awaited<ReturnType<typeof periodTasks>>): TaskTableRo
     assigneeId: t.assigneeId,
     createdById: t.createdById,
     createdAt: t.createdAt.toISOString(),
+    fresh: fresh.has(`task:${t.id}`),
   }));
 }
 
@@ -415,7 +419,7 @@ async function MonthView(props: ViewProps & { showDailySummary?: boolean; embedd
   const people = peopleFor(props);
   const ids = people.map((p) => p.id);
 
-  const tasks = mapPlanTasks(await periodTasks(props, "MONTH", props.month));
+  const tasks = mapPlanTasks(await periodTasks(props, "MONTH", props.month), props.fresh);
   const editContext = planEditContext(props);
 
   let dailySummary: ReactNode = null;
@@ -551,7 +555,7 @@ async function WeekView(props: ViewProps & { showDailyGrid?: boolean; embedded?:
   const { start, end } = monthRange(props.month);
   const { pageQuery } = props;
 
-  const tasks = mapPlanTasks(await periodTasks(props, "WEEK", wk));
+  const tasks = mapPlanTasks(await periodTasks(props, "WEEK", wk), props.fresh);
   const editContext = planEditContext(props);
 
   let dailyGrid: ReactNode = null;
@@ -765,6 +769,13 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
       adminEdit={user.role === "ADMIN"}
       serverToday={todayStr()}
       serverNow={new Date().toISOString()}
+      freshNotes={
+        new Set(
+          [...props.fresh]
+            .filter((target) => target.startsWith("note:"))
+            .map((target) => target.slice("note:".length)),
+        )
+      }
       items={items.map((item) => ({
         id: item.id,
         userId: item.userId,
@@ -779,6 +790,7 @@ async function WeekDaysPlanView(props: ViewProps & { embedded?: boolean }) {
         visitStatus: item.visitStatus,
         visitNote: item.visitNote,
         createdAt: item.createdAt.toISOString(),
+        fresh: props.fresh.has(`daily:${item.id}`),
         user: item.user,
       }))}
     />

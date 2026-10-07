@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { freshTargets } from "@/lib/alerts";
 import { prisma } from "@/lib/db";
 import { Card, EmptyState } from "@/components/ui";
 import { ExperienceTabActions } from "./experience-tab-actions";
@@ -18,7 +19,7 @@ export default async function ExperiencePage({
   const kindId = Number(sp.kind || 0) || null;
   const playId = Number(sp.play || 0) || null;
 
-  const [kinds, items] = await Promise.all([
+  const [kinds, items, fresh] = await Promise.all([
     prisma.experienceKind.findMany({
       orderBy: { name: "asc" },
       include: {
@@ -35,6 +36,7 @@ export default async function ExperiencePage({
       include: { kind: true, user: { select: { name: true, avatar: true } } },
       orderBy: { createdAt: "desc" },
     }),
+    freshTargets(user.id),
   ]);
 
   const kindOptions = kinds.map((k) => ({ id: k.id, name: k.name }));
@@ -47,6 +49,7 @@ export default async function ExperiencePage({
     createdAt: e.createdAt.toISOString(),
     kind: e.kind,
     user: e.user,
+    fresh: fresh.has(`video:${e.id}`),
   }));
 
   const initialPlayId = playId && videos.some((v) => v.id === playId) ? playId : null;
