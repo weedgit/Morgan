@@ -30,6 +30,8 @@ model User {
   workPlanRollups WorkPlanRollup[]
   memberRequests MemberRequest[]
   memberComments MemberComment[]
+  commentMentions CommentMention[]
+  alerts          Alert[]
 }
 
 // Private to the member and admins; members may send multiple requests over time.
@@ -52,8 +54,33 @@ model MemberComment {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   body      String
   createdAt DateTime @default(now())
+  mentions  CommentMention[]
 
   @@index([createdAt])
+}
+
+model CommentMention {
+  commentId Int
+  userId    Int
+  comment   MemberComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+}
+
+model Alert {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  title     String
+  body      String
+  href      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
 }
 
 model AllowedIp {

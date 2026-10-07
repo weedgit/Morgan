@@ -13,6 +13,7 @@ import {
   todayStr,
   weekKeyOf,
 } from "@/lib/dates";
+import { notifyPlanChange } from "@/lib/alerts";
 import { prisma } from "@/lib/db";
 import { canSeeTask, workPageHref } from "@/lib/work";
 import { resolveTaskProgress } from "@/lib/task-progress";
@@ -115,6 +116,12 @@ export async function createTask(formData: FormData) {
 
   revalidateWork();
   const redirectTo = workUrl(task.periodType, task.periodKey);
+  await notifyPlanChange(me, {
+    memberId: task.assigneeId,
+    title: `${me.name} added a ${task.periodType === "MONTH" ? "month" : "week"} To Do`,
+    body: task.title,
+    href: workPageHref({ date: task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey, memberId: task.assigneeId }),
+  });
   if (formData.get("modal") === "1") {
     return { ok: "To Do created." };
   }
@@ -139,6 +146,9 @@ export async function updateTask(taskId: number, formData: FormData) {
       const createdByMember = old.createdById === me.id || (old.createdById == null && old.assigneeId === me.id);
       if (!createdByMember) return { error: "You can only change To Dos you created." };
       const contentOpen = memberCanReviseCreated(old.createdAt);
+      const contentChanged =
+        contentOpen &&
+        (old.title !== parsed.data.title || (old.description ?? "") !== (parsed.data.description ?? ""));
       await prisma.task.update({
         where: { id: taskId },
         data: contentOpen
@@ -150,6 +160,14 @@ export async function updateTask(taskId: number, formData: FormData) {
             }
           : { status: parsed.data.status, progress: parsed.data.progress },
       });
+      if (contentChanged) {
+        await notifyPlanChange(me, {
+          memberId: old.assigneeId ?? me.id,
+          title: `${me.name} changed a week To Do`,
+          body: parsed.data.title,
+          href: workPageHref({ date: old.periodKey, memberId: old.assigneeId ?? me.id }),
+        });
+      }
       revalidatePath("/work");
       revalidatePath(`/work/tasks/${taskId}`);
       return { ok: contentOpen ? "To Do saved." : "Progress saved." };
@@ -163,10 +181,21 @@ export async function updateTask(taskId: number, formData: FormData) {
     return { ok: "Progress saved." };
   }
 
+  const contentChanged =
+    old.title !== parsed.data.title || (old.description ?? "") !== (parsed.data.description ?? "");
   await prisma.task.update({
     where: { id: taskId },
     data: { ...parsed.data, createdById: old.createdById ?? me.id },
   });
+  if (contentChanged) {
+    const date = old.periodType === "MONTH" ? `${old.periodKey}-01` : old.periodKey;
+    await notifyPlanChange(me, {
+      memberId: parsed.data.assigneeId,
+      title: `${me.name} changed a ${old.periodType === "MONTH" ? "month" : "week"} To Do`,
+      body: parsed.data.title,
+      href: workPageHref({ date, memberId: parsed.data.assigneeId }),
+    });
+  }
 
   revalidatePath("/work");
   revalidatePath(`/work/tasks/${taskId}`);
@@ -196,6 +225,13 @@ export async function deleteTask(taskId: number, formData?: FormData) {
   }
 
   await prisma.task.delete({ where: { id: taskId } });
+  const date = task.periodType === "MONTH" ? `${task.periodKey}-01` : task.periodKey;
+  await notifyPlanChange(me, {
+    memberId: task.assigneeId,
+    title: `${me.name} deleted a ${task.periodType === "MONTH" ? "month" : "week"} To Do`,
+    body: task.title,
+    href: workPageHref({ date, memberId: task.assigneeId }),
+  });
   revalidatePath("/work");
   if (formData?.get("modal") === "1") return { ok: "To Do deleted." };
   return { ok: "To Do deleted.", redirectTo: workUrl(task.periodType, task.periodKey) };
@@ -329,6 +365,12 @@ export async function copyDailyTodosFromLastPlanDay(formData: FormData) {
   );
 
   revalidateWork();
+  await notifyPlanChange(me, {
+    memberId: owner.userId,
+    title: `${me.name} copied daily To Dos`,
+    body: `${toCreate.length} To Do(s) onto ${targetDate}`,
+    href: workPageHref({ date: targetDate, memberId: owner.userId }),
+  });
   const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
   if (formData.get("modal") === "1") {
     return { ok: `Copied ${toCreate.length} To Do(s) from ${sourceDate}.` } as const;
@@ -349,6 +391,12 @@ export async function createDaily(formData: FormData) {
     return { error: "You cannot add a daily To Do for a past day." };
   }
   await prisma.dailyTask.create({ data: parsed.data });
+  await notifyPlanChange(me, {
+    memberId: parsed.data.userId,
+    title: `${me.name} added a daily To Do`,
+    body: parsed.data.title,
+    href: workPageHref({ date: parsed.data.date, memberId: parsed.data.userId }),
+  });
   revalidateWork();
   const memberParam = isAdmin(me) && owner.userId !== me.id ? owner.userId : undefined;
   const redirectTo = workPageHref({ date: parsed.data.date, memberId: memberParam });
@@ -368,6 +416,9 @@ export async function updateDaily(dailyId: number, formData: FormData) {
     const parsed = await parseDailyForm(formData, daily.userId);
     if ("error" in parsed) return { error: parsed.error };
     const contentOpen = memberCanReviseCreated(daily.createdAt);
+    const contentChanged =
+      contentOpen &&
+      (daily.title !== parsed.data.title || (daily.description ?? "") !== (parsed.data.description ?? ""));
     await prisma.dailyTask.update({
       where: { id: dailyId },
       data: contentOpen
@@ -378,6 +429,14 @@ export async function updateDaily(dailyId: number, formData: FormData) {
             spentHours: parsed.data.spentHours,
           },
     });
+    if (contentChanged) {
+      await notifyPlanChange(me, {
+        memberId: daily.userId,
+        title: `${me.name} changed a daily To Do`,
+        body: parsed.data.title,
+        href: workPageHref({ date: daily.date, memberId: daily.userId }),
+      });
+    }
     revalidatePath("/work");
     revalidatePath(`/work/daily/${dailyId}`);
     if (formData.get("modal") === "1") return { ok: "Daily plan saved." };
@@ -386,7 +445,19 @@ export async function updateDaily(dailyId: number, formData: FormData) {
 
   const parsed = await parseDailyForm(formData, daily.userId);
   if ("error" in parsed) return { error: parsed.error };
+  const contentChanged =
+    daily.title !== parsed.data.title ||
+    (daily.description ?? "") !== (parsed.data.description ?? "") ||
+    daily.date !== parsed.data.date;
   await prisma.dailyTask.update({ where: { id: dailyId }, data: parsed.data });
+  if (contentChanged) {
+    await notifyPlanChange(me, {
+      memberId: daily.userId,
+      title: `${me.name} changed a daily To Do`,
+      body: parsed.data.title,
+      href: workPageHref({ date: parsed.data.date, memberId: daily.userId }),
+    });
+  }
   revalidatePath("/work");
   revalidatePath(`/work/daily/${dailyId}`);
   const memberParam = isAdmin(me) && daily.userId !== me.id ? daily.userId : undefined;
@@ -406,6 +477,12 @@ export async function deleteDaily(dailyId: number, formData?: FormData) {
     return { error: "This To Do can only be deleted within 30 hours of creating it." };
   }
   await prisma.dailyTask.delete({ where: { id: dailyId } });
+  await notifyPlanChange(me, {
+    memberId: daily.userId,
+    title: `${me.name} deleted a daily To Do`,
+    body: daily.title,
+    href: workPageHref({ date: daily.date, memberId: daily.userId }),
+  });
   const remaining = await prisma.dailyTask.count({
     where: { userId: daily.userId, date: daily.date },
   });
@@ -496,11 +573,22 @@ export async function saveDailyNote(formData: FormData) {
   const member = await prisma.user.findUnique({ where: { id: memberId } });
   if (!member?.active) return { error: "Member not found." };
 
+  const existing = await prisma.dailyWorkLog.findUnique({
+    where: { userId_date: { userId: memberId, date } },
+  });
   await prisma.dailyWorkLog.upsert({
     where: { userId_date: { userId: memberId, date } },
     create: { userId: memberId, date, note, totalHours: 0, progress: 0 },
     update: { note },
   });
+  if ((existing?.note ?? "") !== note) {
+    await notifyPlanChange(me, {
+      memberId,
+      title: `${me.name} updated a daily note`,
+      body: note || date,
+      href: workPageHref({ date, memberId }),
+    });
+  }
 
   revalidatePath("/work");
   return { ok: "Saved." };

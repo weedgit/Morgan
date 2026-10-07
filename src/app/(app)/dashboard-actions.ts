@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { isAdmin, requireUser } from "@/lib/auth";
+import { activeUserIds, adminIds, notifyUsers } from "@/lib/alerts";
 import { prisma } from "@/lib/db";
+import { resolveMentions } from "@/lib/mentions";
 
 export async function createMemberRequest(formData: FormData) {
   const me = await requireUser();
@@ -14,6 +16,11 @@ export async function createMemberRequest(formData: FormData) {
   await prisma.memberRequest.create({
     data: { userId: me.id, body },
   });
+  await notifyUsers(
+    await adminIds(),
+    { kind: "request", title: `New request from ${me.name}`, body: clip(body), href: "/#requests" },
+    me.id,
+  );
   revalidatePath("/");
   return { ok: "Request sent." };
 }
@@ -24,7 +31,25 @@ export async function createMemberComment(formData: FormData) {
   if (!body) return { error: "Write a comment first." };
   if (body.length > 2000) return { error: "Comment is too long." };
 
-  await prisma.memberComment.create({ data: { userId: me.id, body } });
+  const mentioned = await resolveMentions(body);
+  const comment = await prisma.memberComment.create({
+    data: {
+      userId: me.id,
+      body,
+      mentions: { create: mentioned.map((user) => ({ userId: user.id })) },
+    },
+  });
+  const recipients = mentioned.length > 0 ? mentioned.map((user) => user.id) : await activeUserIds();
+  await notifyUsers(
+    recipients,
+    {
+      kind: "comment",
+      title: mentioned.length > 0 ? `${me.name} mentioned you` : `${me.name} posted a comment`,
+      body: clip(body),
+      href: `/#comment-${comment.id}`,
+    },
+    me.id,
+  );
   revalidatePath("/");
   return { ok: "Comment posted." };
 }
@@ -47,6 +72,16 @@ export async function replyToMemberRequest(formData: FormData) {
     where: { id: requestId },
     data: { adminReply: reply, adminReplyAt: new Date() },
   });
+  await notifyUsers(
+    [row.userId],
+    { kind: "reply", title: `${me.name} replied to your request`, body: clip(reply), href: "/#requests" },
+    me.id,
+  );
   revalidatePath("/");
   return { ok: "Reply sent." };
+}
+
+function clip(text: string) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > 140 ? `${clean.slice(0, 137)}…` : clean;
 }

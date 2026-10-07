@@ -4,6 +4,7 @@ import { stat } from "node:fs/promises";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { activeUserIds, notifyUsers } from "@/lib/alerts";
 import { prisma } from "@/lib/db";
 import { deleteUpload, resolveUpload } from "@/lib/uploads";
 
@@ -27,6 +28,7 @@ export async function createExperience(formData: FormData) {
   if (videoPaths.length !== titles.length) return { error: "Each video needs a title." };
 
   const ids: number[] = [];
+  const viewers = await activeUserIds();
   for (let i = 0; i < videoPaths.length; i++) {
     const videoPath = videoPaths[i];
     const title = titles[i];
@@ -45,6 +47,16 @@ export async function createExperience(formData: FormData) {
       },
     });
     ids.push(exp.id);
+    await notifyUsers(
+      viewers,
+      {
+        kind: "video",
+        title: `${me.name} added a video`,
+        body: title,
+        href: `/study/experience?play=${exp.id}`,
+      },
+      me.id,
+    );
   }
 
   revalidatePath("/study/experience");

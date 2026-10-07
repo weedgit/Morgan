@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { AlertBell, type AlertListItem } from "@/components/alert-bell";
 import { AppNav } from "@/components/app-nav";
 import { BrandBarShapes, BrandMark, BrandTagline } from "@/components/brand-mark";
 import { ProfileMenuLink } from "@/components/profile-modal";
@@ -10,6 +12,20 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const admin = user.role === "ADMIN";
+  const alerts = await prisma.alert.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+  const alertItems: AlertListItem[] = alerts.map((alert) => ({
+    id: alert.id,
+    kind: alert.kind,
+    title: alert.title,
+    body: alert.body,
+    href: alert.href,
+    readAt: alert.readAt?.toISOString() ?? null,
+    createdAt: alert.createdAt.toISOString(),
+  }));
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -21,6 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <BrandTagline />
           </Link>
           <div className="header-account-area">
+            <AlertBell initial={alertItems} />
             <div className="shrink-0 text-sm text-neutral-800">
               <Suspense fallback={<span className="text-neutral-800">{user.name}</span>}>
                 <ProfileMenuLink user={user} />

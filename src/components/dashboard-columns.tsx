@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { CommentBody } from "@/components/comment-body";
+import { CommentComposer, type MentionMember } from "@/components/comment-composer";
 import { ActionForm } from "@/components/forms";
+import { addDays, todayStr, toDateStr } from "@/lib/dates";
 import {
   createMemberComment,
   createMemberRequest,
@@ -19,9 +22,11 @@ export type DashboardVideo = {
 
 export type DashboardFeedItem = {
   id: number;
+  userId: number;
   body: string;
   createdAt: Date;
   user: { name: string; avatar: string | null };
+  mentions: { user: { id: number; name: string } }[];
 };
 
 export type DashboardRequestItem = {
@@ -86,26 +91,65 @@ export function DashboardRecentVideos({ videos }: { videos: DashboardVideo[] }) 
   );
 }
 
-function CommentFeedList({ items }: { items: DashboardFeedItem[] }) {
+function commentDayLabel(day: string, today: string) {
+  if (day === today) return "Today";
+  if (day === addDays(today, -1)) return "Yesterday";
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function CommentFeedList({ items, viewerId }: { items: DashboardFeedItem[]; viewerId: number }) {
   if (items.length === 0) {
     return <EmptyState>No comments yet.</EmptyState>;
   }
+  const today = todayStr();
+  let lastDay = "";
   return (
-    <ul className="divide-y divide-slate-100">
-      {items.map((item) => (
-        <li key={item.id} className="px-3 py-2.5">
-          <div className="flex items-start gap-2">
-            <Avatar name={item.user.name} avatar={item.user.avatar} size={22} />
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-medium text-slate-600">
-                {item.user.name}
-                <span className="font-normal text-slate-400"> · {item.createdAt.toLocaleString()}</span>
-              </p>
-              <p className="mt-0.5 whitespace-pre-wrap text-xs text-slate-800">{item.body}</p>
-            </div>
-          </div>
-        </li>
-      ))}
+    <ul className="flex flex-col gap-2 px-3 py-3">
+      {items.map((item) => {
+        const day = toDateStr(item.createdAt);
+        const showDay = day !== lastDay;
+        lastDay = day;
+        const mine = item.userId === viewerId;
+        return (
+          <li key={item.id} className="flex flex-col gap-2">
+            {showDay ? (
+              <div className="flex items-center gap-2 pt-1">
+                <span className="h-px flex-1 bg-slate-200" />
+                <span className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+                  {commentDayLabel(day, today)}
+                </span>
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+            ) : null}
+            <article
+              id={`comment-${item.id}`}
+              className={
+                mine
+                  ? "rounded-xl border border-brand/20 bg-brand/[0.06] px-3 py-2.5"
+                  : "rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+              }
+            >
+              <div className="flex items-start gap-2">
+                <Avatar name={item.user.name} avatar={item.user.avatar} size={22} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-xs font-semibold text-slate-900">{mine ? "You" : item.user.name}</p>
+                    <time className="shrink-0 text-[10px] tabular-nums text-slate-400" dateTime={item.createdAt.toISOString()}>
+                      {item.createdAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                    </time>
+                  </div>
+                  <CommentBody body={item.body} names={item.mentions.map((mention) => mention.user.name)} />
+                </div>
+              </div>
+            </article>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -209,6 +253,7 @@ export function DashboardMemberRequests({
       className={panelCard}
       bodyClassName={panelBody}
     >
+      <span id="requests" className="sr-only">Requests</span>
       <div className={panelScroll}>
         {admin ? (
           <RequestFeedList requests={requests} admin={admin} emptyLabel="No member requests yet." />
@@ -246,21 +291,23 @@ export function DashboardMemberRequests({
   );
 }
 
-export function DashboardComments({ comments }: { comments: DashboardFeedItem[] }) {
+export function DashboardComments({
+  comments,
+  viewerId,
+  members,
+}: {
+  comments: DashboardFeedItem[];
+  viewerId: number;
+  members: MentionMember[];
+}) {
   return (
     <Card title="Comments" className={panelCard} bodyClassName={panelBody}>
       <div className={panelScroll}>
-        <CommentFeedList items={comments} />
+        <CommentFeedList items={comments} viewerId={viewerId} />
       </div>
       <div className="shrink-0 border-t border-slate-100 bg-white p-3">
-        <ActionForm action={createMemberComment} resetOnSuccess className="space-y-2">
-          <textarea
-            name="body"
-            rows={2}
-            className="input min-h-0 w-full resize-y text-xs"
-            placeholder="Share an update with everyone…"
-            required
-          />
+        <ActionForm action={createMemberComment} resetOnSuccess refreshOnSuccess className="space-y-2">
+          <CommentComposer members={members} />
           <button type="submit" className="btn btn-primary btn-sm w-full">Post comment</button>
         </ActionForm>
       </div>

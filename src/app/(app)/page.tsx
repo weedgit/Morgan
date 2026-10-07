@@ -26,9 +26,11 @@ export default async function DashboardPage() {
 
   const commentSelect = {
     id: true,
+    userId: true,
     body: true,
     createdAt: true,
     user: { select: { name: true, avatar: true } },
+    mentions: { select: { user: { select: { id: true, name: true } } } },
   } as const;
 
   const requestSelect = {
@@ -43,7 +45,7 @@ export default async function DashboardPage() {
 
   const adminUser = isAdmin(user);
 
-  const [birthdays, recentVideos, memberRequests, memberComments] = await Promise.all([
+  const [birthdays, recentVideos, memberRequests, memberComments, mentionMembers] = await Promise.all([
     prisma.user.findMany({
       where: { active: true, birthday: { contains: `-${mk.slice(5)}-` } },
       select: { id: true, name: true, avatar: true, birthday: true },
@@ -66,6 +68,11 @@ export default async function DashboardPage() {
           select: requestSelect,
         }),
     prisma.memberComment.findMany({ orderBy: { createdAt: "desc" }, take: 50, select: commentSelect }),
+    prisma.user.findMany({
+      where: { active: true, id: { not: user.id } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   const videos: DashboardVideo[] = recentVideos.map((v) => ({
@@ -123,7 +130,7 @@ export default async function DashboardPage() {
         <DashboardMemberRequests requests={requests} admin={admin} />
       </div>
       <div className={cn(sidePanel, "order-4")}>
-        <DashboardComments comments={comments} />
+        <DashboardComments comments={comments} viewerId={user.id} members={mentionMembers} />
       </div>
     </div>
   );
