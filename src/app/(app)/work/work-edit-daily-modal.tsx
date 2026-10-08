@@ -164,22 +164,21 @@ export function DailyTaskCard({
           </div>
         </div>
         <div className="my-1.5 border-b border-neutral-200/60" aria-hidden />
-        <div className="grid grid-cols-2 gap-2">
-          <div className="min-w-0">
-            <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Work note</p>
-            <p
-              className="line-clamp-3 min-h-[2.25rem] text-xs leading-[1.125rem] text-slate-500"
-              title={item.description ?? undefined}
-            >
-              {item.description?.trim() ? item.description : "—"}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Report</p>
-            <p className="line-clamp-3 min-h-[2.25rem] text-xs leading-[1.125rem] whitespace-pre-wrap text-slate-600">
-              {item.report.trim() ? item.report : "—"}
-            </p>
-          </div>
+        <div className="min-w-0">
+          <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Work note</p>
+          <p
+            className="line-clamp-3 text-xs leading-[1.125rem] text-slate-500"
+            title={item.description ?? undefined}
+          >
+            {item.description?.trim() ? item.description : "—"}
+          </p>
+        </div>
+        <div className="my-1.5 border-t border-neutral-200/60" aria-hidden />
+        <div className="min-w-0">
+          <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Report</p>
+          <p className="line-clamp-3 text-xs leading-[1.125rem] whitespace-pre-wrap text-slate-600">
+            {item.report?.trim() ? item.report : "—"}
+          </p>
         </div>
         {item.spentHours > 0 && (
           <p className="mt-1 text-[10px] tabular-nums text-slate-500">{formatHours(item.spentHours)}</p>
