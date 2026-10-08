@@ -10,6 +10,7 @@ import { Modal } from "@/components/modal";
 import { NewMark } from "@/components/new-mark";
 import { PlanResultStamp, ProgressBar, StatusBadge, cn } from "@/components/ui";
 import { deleteDaily, updateDaily } from "./actions";
+import { PlanReportField } from "./work-report-field";
 import type { DailyRow } from "./daily-plan-types";
 import { DailyFieldsForm } from "./daily-fields-form";
 
@@ -164,12 +165,18 @@ export function DailyTaskCard({
           </div>
         </div>
         <div className="my-1.5 border-b border-neutral-200/60" aria-hidden />
-        <p
-          className="line-clamp-2 min-h-[2.25rem] text-xs leading-[1.125rem] text-slate-500"
-          title={item.description ?? undefined}
-        >
-          {item.description?.trim() ? item.description : "—"}
-        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
+            <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Work note</p>
+            <p
+              className="line-clamp-3 min-h-[2.25rem] text-xs leading-[1.125rem] text-slate-500"
+              title={item.description ?? undefined}
+            >
+              {item.description?.trim() ? item.description : "—"}
+            </p>
+          </div>
+          <PlanReportField kind="daily" id={item.id} report={item.report} canEdit={canEditDaily} compact />
+        </div>
         {item.spentHours > 0 && (
           <p className="mt-1 text-[10px] tabular-nums text-slate-500">{formatHours(item.spentHours)}</p>
         )}

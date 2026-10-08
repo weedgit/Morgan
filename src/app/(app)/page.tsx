@@ -134,7 +134,7 @@ export default async function DashboardPage() {
         <DashboardMemberRequests requests={requests} admin={admin} fresh={fresh} />
       </div>
       <div className={cn(sidePanel, "order-4")}>
-        <DashboardComments comments={comments} viewerId={user.id} members={mentionMembers} fresh={fresh} />
+        <DashboardComments comments={comments} viewerId={user.id} members={mentionMembers} fresh={fresh} admin={admin} />
       </div>
     </div>
   );

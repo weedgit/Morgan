@@ -102,6 +102,7 @@ model Task {
   periodKey   String
   title       String
   description String?
+  report      String    @default("")
   visibility  String    @default("COMMON")
   amount      Float?
   status      String    @default("TODO")
@@ -138,6 +139,7 @@ model DailyTask {
   date        String
   title       String
   description String?
+  report      String   @default("")
   status      String   @default("TODO")
   progress    Int      @default(0)
   spentHours  Float    @default(0)

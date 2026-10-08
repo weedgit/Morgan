@@ -94,6 +94,42 @@ export async function replyToMemberRequest(formData: FormData) {
   return { ok: "Reply sent." };
 }
 
+export async function deleteMemberComment(formData: FormData) {
+  const me = await requireUser();
+  if (!isAdmin(me)) return { error: "Only admins can delete comments." };
+
+  const id = Number(formData.get("id") || 0);
+  if (!id) return { error: "Comment not found." };
+
+  const row = await prisma.memberComment.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return { error: "Comment not found." };
+
+  await prisma.$transaction([
+    prisma.alert.deleteMany({ where: { target: `comment:${id}` } }),
+    prisma.memberComment.delete({ where: { id } }),
+  ]);
+  revalidatePath("/");
+  return { ok: "Comment deleted." };
+}
+
+export async function deleteMemberRequest(formData: FormData) {
+  const me = await requireUser();
+  if (!isAdmin(me)) return { error: "Only admins can delete requests." };
+
+  const id = Number(formData.get("id") || 0);
+  if (!id) return { error: "Request not found." };
+
+  const row = await prisma.memberRequest.findUnique({ where: { id }, select: { id: true } });
+  if (!row) return { error: "Request not found." };
+
+  await prisma.$transaction([
+    prisma.alert.deleteMany({ where: { target: `request:${id}` } }),
+    prisma.memberRequest.delete({ where: { id } }),
+  ]);
+  revalidatePath("/");
+  return { ok: "Request deleted." };
+}
+
 function clip(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > 140 ? `${clean.slice(0, 137)}…` : clean;

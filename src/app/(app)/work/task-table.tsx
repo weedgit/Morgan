@@ -7,11 +7,13 @@ import { displayTaskProgress } from "@/lib/task-progress";
 import { NewMark } from "@/components/new-mark";
 import { cn, EmptyState, PlanResultStamp, ProgressBar, StatusBadge, VisibilityBadge } from "@/components/ui";
 import { EditPlanModal } from "./work-edit-plan-modal";
+import { PlanReportField } from "./work-report-field";
 
 export type TaskTableRow = {
   id: number;
   title: string;
   description: string | null;
+  report: string;
   visibility: string;
   amount?: number | null;
   status: string;
@@ -130,16 +132,28 @@ function TaskCard({
       {showPeriod && (
         <p className="mt-1 truncate text-xs text-slate-500">{periodLabel(task.periodType, task.periodKey)}</p>
       )}
-      <p
-        className={
-          compact
-            ? "mt-1.5 line-clamp-2 min-h-[2.25rem] text-xs leading-[1.125rem] text-slate-500"
-            : "mt-2 line-clamp-2 min-h-[2.5rem] text-sm leading-5 text-slate-500"
-        }
-        title={task.description ?? undefined}
-      >
-        {task.description?.trim() ? task.description : "—"}
-      </p>
+      <div className={compact ? "mt-1.5 grid grid-cols-2 gap-2" : "mt-2 grid grid-cols-2 gap-3"}>
+        <div className="min-w-0">
+          <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Description</p>
+          <p
+            className={
+              compact
+                ? "line-clamp-3 min-h-[2.25rem] text-xs leading-[1.125rem] text-slate-500"
+                : "line-clamp-3 min-h-[2.5rem] text-sm leading-5 text-slate-500"
+            }
+            title={task.description ?? undefined}
+          >
+            {task.description?.trim() ? task.description : "—"}
+          </p>
+        </div>
+        <PlanReportField
+          kind="task"
+          id={task.id}
+          report={task.report}
+          canEdit={canEdit}
+          compact={!!compact}
+        />
+      </div>
       <div
         className={
           compact

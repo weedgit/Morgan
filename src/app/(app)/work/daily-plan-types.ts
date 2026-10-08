@@ -4,6 +4,7 @@ export type DailyRow = {
   date: string;
   title: string;
   description: string | null;
+  report: string;
   status: string;
   progress: number;
   spentHours: number;

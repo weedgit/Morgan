@@ -2,11 +2,13 @@ import Link from "next/link";
 import { CommentBody } from "@/components/comment-body";
 import { NewMark } from "@/components/new-mark";
 import { CommentComposer, type MentionMember } from "@/components/comment-composer";
-import { ActionForm } from "@/components/forms";
+import { ActionForm, ConfirmButton } from "@/components/forms";
 import { addDays, todayStr, toDateStr } from "@/lib/dates";
 import {
   createMemberComment,
   createMemberRequest,
+  deleteMemberComment,
+  deleteMemberRequest,
   replyToMemberRequest,
 } from "@/app/(app)/dashboard-actions";
 import { Avatar, Badge, Card, EmptyState } from "@/components/ui";
@@ -109,10 +111,12 @@ function CommentFeedList({
   items,
   viewerId,
   fresh,
+  admin,
 }: {
   items: DashboardFeedItem[];
   viewerId: number;
   fresh: Set<string>;
+  admin: boolean;
 }) {
   if (items.length === 0) {
     return <EmptyState>No comments yet.</EmptyState>;
@@ -151,9 +155,19 @@ function CommentFeedList({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="truncate text-xs font-semibold text-slate-900">{mine ? "You" : item.user.name}</p>
-                    <time className="shrink-0 text-[10px] tabular-nums text-slate-400" dateTime={item.createdAt.toISOString()}>
-                      {item.createdAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-                    </time>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <time className="text-[10px] tabular-nums text-slate-400" dateTime={item.createdAt.toISOString()}>
+                        {item.createdAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                      </time>
+                      {admin ? (
+                        <ActionForm action={deleteMemberComment} refreshOnSuccess>
+                          <input type="hidden" name="id" value={item.id} />
+                          <ConfirmButton message="Delete this comment?" className="text-[10px] font-medium text-rose-600 hover:underline">
+                            Delete
+                          </ConfirmButton>
+                        </ActionForm>
+                      ) : null}
+                    </span>
                   </div>
                   <CommentBody body={item.body} names={item.mentions.map((mention) => mention.user.name)} />
                 </div>
@@ -198,7 +212,17 @@ function RequestThread({ request, admin, fresh }: { request: DashboardRequestIte
             <p className="text-[10px] text-slate-500">Sent {request.createdAt.toLocaleString()}</p>
           </div>
         </div>
-        <RequestStatusBadge replied={replied} />
+        <span className="flex shrink-0 items-center gap-2">
+          {admin ? (
+            <ActionForm action={deleteMemberRequest} refreshOnSuccess>
+              <input type="hidden" name="id" value={request.id} />
+              <ConfirmButton message="Delete this request?" className="text-[10px] font-medium text-rose-600 hover:underline">
+                Delete
+              </ConfirmButton>
+            </ActionForm>
+          ) : null}
+          <RequestStatusBadge replied={replied} />
+        </span>
       </div>
       <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2.5">
         <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-800">{request.body}</p>
@@ -314,16 +338,18 @@ export function DashboardComments({
   viewerId,
   members,
   fresh,
+  admin,
 }: {
   comments: DashboardFeedItem[];
   viewerId: number;
   members: MentionMember[];
   fresh: Set<string>;
+  admin: boolean;
 }) {
   return (
     <Card title="Comments" className={panelCard} bodyClassName={panelBody}>
       <div className={panelScroll}>
-        <CommentFeedList items={comments} viewerId={viewerId} fresh={fresh} />
+        <CommentFeedList items={comments} viewerId={viewerId} fresh={fresh} admin={admin} />
       </div>
       <div className="shrink-0 border-t border-slate-100 bg-white p-3">
         <ActionForm action={createMemberComment} resetOnSuccess refreshOnSuccess className="space-y-2">
