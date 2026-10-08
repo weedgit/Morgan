@@ -50,7 +50,7 @@ export function EditPlanModal({
           <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
         ) : null}
         {contentLocked ? (
-          <p className="text-sm text-slate-500">Title and description stay as entered. You can update status and progress.</p>
+          <p className="text-sm text-slate-500">Title and description stay as entered. You can update status, progress, and the report.</p>
         ) : null}
         <TaskFields
           key={`${task.id}-${task.status}-${task.visibility}-${task.amount ?? ""}`}
@@ -64,6 +64,7 @@ export function EditPlanModal({
             periodDate,
             title: task.title,
             description: task.description,
+            report: task.report,
             visibility: task.visibility,
             amount: task.amount,
             assigneeId: task.assigneeId,

@@ -41,7 +41,7 @@ export default async function EditDailyPage({ params }: { params: Promise<{ id: 
             <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
           ) : null}
           {!contentOpen ? (
-            <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status, progress, and spent time.</p>
+            <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status, progress, spent time, and the report.</p>
           ) : null}
           <DailyFieldsForm values={daily} lockDate={!admin} progressOnly={!contentOpen} />
 

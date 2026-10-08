@@ -10,7 +10,6 @@ import { Modal } from "@/components/modal";
 import { NewMark } from "@/components/new-mark";
 import { PlanResultStamp, ProgressBar, StatusBadge, cn } from "@/components/ui";
 import { deleteDaily, updateDaily } from "./actions";
-import { PlanReportField } from "./work-report-field";
 import type { DailyRow } from "./daily-plan-types";
 import { DailyFieldsForm } from "./daily-fields-form";
 
@@ -69,7 +68,7 @@ export function EditDailyModal({
           <p className="text-sm text-slate-500">You can change this To Do for 30 hours after you create it.</p>
         ) : null}
         {progressOnly ? (
-          <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status, progress, and spent time.</p>
+          <p className="text-sm text-slate-500">Title and work note stay as entered. You can update status, progress, spent time, and the report.</p>
         ) : null}
         <div>
           <h2 className="mb-3 text-sm font-semibold text-slate-800">Daily work</h2>
@@ -175,7 +174,12 @@ export function DailyTaskCard({
               {item.description?.trim() ? item.description : "—"}
             </p>
           </div>
-          <PlanReportField kind="daily" id={item.id} report={item.report} canEdit={canEditDaily} compact />
+          <div className="min-w-0">
+            <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Report</p>
+            <p className="line-clamp-3 min-h-[2.25rem] text-xs leading-[1.125rem] whitespace-pre-wrap text-slate-600">
+              {item.report.trim() ? item.report : "—"}
+            </p>
+          </div>
         </div>
         {item.spentHours > 0 && (
           <p className="mt-1 text-[10px] tabular-nums text-slate-500">{formatHours(item.spentHours)}</p>

@@ -73,6 +73,7 @@ async function parseTaskForm(formData: FormData) {
       periodKey: periodType === "MONTH" ? monthKeyOf(periodDate) : weekKeyOf(periodDate),
       title,
       description,
+      report: clipReport(formData.get("report")),
       visibility,
       amount,
       status,
@@ -158,8 +159,9 @@ export async function updateTask(taskId: number, formData: FormData) {
               description: parsed.data.description,
               status: parsed.data.status,
               progress: parsed.data.progress,
+              report: parsed.data.report,
             }
-          : { status: parsed.data.status, progress: parsed.data.progress },
+          : { status: parsed.data.status, progress: parsed.data.progress, report: parsed.data.report },
       });
       if (contentChanged) {
         await notifyPlanChange(me, {
@@ -176,7 +178,7 @@ export async function updateTask(taskId: number, formData: FormData) {
     }
     await prisma.task.update({
       where: { id: taskId },
-      data: { status: parsed.data.status, progress: parsed.data.progress },
+      data: { status: parsed.data.status, progress: parsed.data.progress, report: parsed.data.report },
     });
     revalidatePath("/work");
     revalidatePath(`/work/tasks/${taskId}`);
@@ -270,38 +272,6 @@ function clipReport(raw: FormDataEntryValue | null) {
   return String(raw || "").trim().slice(0, 2000);
 }
 
-export async function saveTaskReport(formData: FormData) {
-  const me = await requireUser();
-  const id = Number(formData.get("id") || 0);
-  if (!id) return { error: "Plan not found." };
-  const task = await prisma.task.findUnique({ where: { id } });
-  if (!task) return { error: "Plan not found." };
-  const owns = task.assigneeId === me.id || task.createdById === me.id;
-  if (!isAdmin(me)) {
-    if (task.periodType === "WEEK") {
-      const created = task.createdById === me.id || (task.createdById == null && task.assigneeId === me.id);
-      if (!created) return { error: "You can only write a report on your own plans." };
-    } else if (!owns) {
-      return { error: "You can only write a report on your own plans." };
-    }
-  }
-  await prisma.task.update({ where: { id }, data: { report: clipReport(formData.get("report")) } });
-  revalidatePath("/work");
-  return { ok: "Report saved." };
-}
-
-export async function saveDailyReport(formData: FormData) {
-  const me = await requireUser();
-  const id = Number(formData.get("id") || 0);
-  const daily = id ? await prisma.dailyTask.findUnique({ where: { id } }) : null;
-  if (!daily || !canManageDailyTask(me, daily.userId)) {
-    return { error: "You can only write a report on daily To Dos you manage." };
-  }
-  await prisma.dailyTask.update({ where: { id }, data: { report: clipReport(formData.get("report")) } });
-  revalidatePath("/work");
-  return { ok: "Report saved." };
-}
-
 function canManageDailyTask(me: Awaited<ReturnType<typeof requireUser>>, ownerUserId: number) {
   return ownerUserId === me.id || isAdmin(me);
 }
@@ -335,6 +305,7 @@ async function parseDailyForm(formData: FormData, userId: number) {
       date,
       title,
       description: String(formData.get("description") || "").trim() || null,
+      report: clipReport(formData.get("report")),
       status,
       progress: progressResult.progress,
       spentHours: Math.max(0, num(formData.get("spentHours"))),
@@ -472,6 +443,7 @@ export async function updateDaily(dailyId: number, formData: FormData) {
             status: parsed.data.status,
             progress: parsed.data.progress,
             spentHours: parsed.data.spentHours,
+            report: parsed.data.report,
           },
     });
     if (contentChanged) {

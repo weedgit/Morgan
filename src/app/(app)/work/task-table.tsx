@@ -7,7 +7,6 @@ import { displayTaskProgress } from "@/lib/task-progress";
 import { NewMark } from "@/components/new-mark";
 import { cn, EmptyState, PlanResultStamp, ProgressBar, StatusBadge, VisibilityBadge } from "@/components/ui";
 import { EditPlanModal } from "./work-edit-plan-modal";
-import { PlanReportField } from "./work-report-field";
 
 export type TaskTableRow = {
   id: number;
@@ -146,13 +145,18 @@ function TaskCard({
             {task.description?.trim() ? task.description : "—"}
           </p>
         </div>
-        <PlanReportField
-          kind="task"
-          id={task.id}
-          report={task.report}
-          canEdit={canEdit}
-          compact={!!compact}
-        />
+        <div className="min-w-0">
+          <p className="mb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Report</p>
+          <p
+            className={
+              compact
+                ? "line-clamp-3 min-h-[2.25rem] text-xs leading-[1.125rem] whitespace-pre-wrap text-slate-600"
+                : "line-clamp-3 min-h-[2.5rem] text-sm leading-5 whitespace-pre-wrap text-slate-600"
+            }
+          >
+            {task.report.trim() ? task.report : "—"}
+          </p>
+        </div>
       </div>
       <div
         className={

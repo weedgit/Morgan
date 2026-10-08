@@ -11,6 +11,7 @@ type Values = {
   periodDate: string;
   title?: string;
   description?: string | null;
+  report?: string;
   visibility?: string;
   amount?: number | null;
   assigneeId?: number | null;
@@ -195,18 +196,38 @@ export function TaskFields({
           <input name="title" className="input" defaultValue={values.title} required />
         )}
       </Field>
-      <Field label="Description" className="sm:col-span-2">
-        {contentLocked ? (
-          <>
-            <input type="hidden" name="description" value={values.description ?? ""} />
-            <div className="input flex min-h-16 items-start bg-slate-50 whitespace-pre-wrap text-slate-700">
-              {values.description?.trim() ? values.description : "—"}
-            </div>
-          </>
-        ) : (
-          <textarea name="description" rows={3} className="input" defaultValue={values.description ?? ""} />
-        )}
-      </Field>
+      <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
+        <Field label="Description">
+          {contentLocked || closed ? (
+            <>
+              <input type="hidden" name="description" value={values.description ?? ""} />
+              <div className="input flex min-h-16 items-start bg-slate-50 whitespace-pre-wrap text-slate-700">
+                {values.description?.trim() ? values.description : "—"}
+              </div>
+            </>
+          ) : (
+            <textarea name="description" rows={3} className="input" defaultValue={values.description ?? ""} />
+          )}
+        </Field>
+        <Field label="Report">
+          {closed ? (
+            <>
+              <input type="hidden" name="report" value={values.report ?? ""} />
+              <div className="input flex min-h-16 items-start bg-slate-50 whitespace-pre-wrap text-slate-700">
+                {values.report?.trim() ? values.report : "—"}
+              </div>
+            </>
+          ) : (
+            <textarea
+              name="report"
+              rows={3}
+              className="input"
+              defaultValue={values.report ?? ""}
+              placeholder="Write a report"
+            />
+          )}
+        </Field>
+      </div>
 
       {memberMode ? (
         <>
